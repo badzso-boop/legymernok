@@ -225,3 +225,50 @@ Források: [h5p-standalone](https://github.com/tunapanda/h5p-standalone) ·
 [@lumieducation/h5p-express](https://www.npmjs.com/package/@lumieducation/h5p-express) ·
 [Lumi docs](https://docs.lumi.education/) ·
 [H5P és xAPI](https://h5p.org/node/2397)
+
+---
+
+## 9. Frissítés (2026-12-01): saját szerkesztő a `semantics.json` alapján — a dilemma feloldása
+
+**A dilemma:** a külső (hivatalos H5P / Lumi) szerkesztő beemelése nem egységes a dizájnunkkal és
+nem elég intuitív, a teljes kézi újraírás típusonként viszont túl sok idő.
+
+**A kulcs:** a hivatalos H5P editor maga sem kézzel írt típusonként — egy **generikus
+űrlap-renderer**, ami minden content type `semantics.json`-jából generálja az űrlapot (ld.
+`docs/reference/h5p/h5p-org/semantics.md`: *„The semantics are used to generate the generic editor
+for H5P libraries”*). A `.h5p` fájl egy zip: `h5p.json` (meta + függőségek) +
+`content/content.json` (a semantics szerinti adat) + médiafájlok + (opcionálisan) a library-k.
+→ **Ugyanezt a generikus renderert megírhatjuk a saját React-komponenseinkkel**, a saját
+dizájnunkban; egyszer kell megírni, és utána *minden* típushoz működik.
+
+**Mérés a letöltött 31 content type `semantics.json`-ján** (`docs/reference/h5p/content-types/`):
+
+| Mit kell megírni | Darab | Lefedi |
+|---|---|---|
+| 11 alap mezőtípus: `text`, `number`, `boolean`, `select`, `group`, `list`, `library`, `image`, `video`, `audio`, `file` | egyszer | minden típus alapja |
+| Egyszerű widgetek: `html` (rich text), `textarea`, `showWhen` (feltételes mező), `colorSelector`, `radioGroup`, `none`, `selectToggleFields`, `timecode`, `duration`, `linkWidget` | ~10 kicsi | — |
+| **→ ezzel kész, saját dizájnban:** Question Set, Multiple Choice, Single Choice Set, True/False, Fill in the Blanks, Drag the Words, Mark the Words, Dialog Cards, Flashcards, Memory Game, Accordion, Summary, Essay, Timeline, Column, Interactive Book (keret), Arithmetic Quiz, Guess the Answer, Sort Paragraphs, Crossword, Image, Text, Advanced Text | **~23 típus** | |
+| **Vizuális „vászon” widgetek** (csak ezekhez kell egyedi UI): `interactiveVideo` (idővonal), `coursepresentation` (dia-szerkesztő), `branchingScenario` (döntési fa), `dragQuestion` (drag&drop vászon), `imageCoordinateSelector`/`imageHotspotQuestion` (pont a képen) | 6 | Interactive Video, Course Presentation, Branching Scenario, Drag and Drop, Image Hotspots, Find the Hotspot |
+
+**Javasolt (módosított) irány — „generikus saját editor + fokozatos vásznak”:**
+1. **Saját `SemanticsForm` React-komponens** (~11 mezőtípus + ~10 widget) → ~23 típus azonnal
+   szerkeszthető, teljesen a mi dizájnunkban, reszponzívan.
+2. **Típusonként opcionális „okos” nézet**: a gyakori típusokhoz (pl. Question Set, Drag the
+   Words) a generikus űrlap helyett/mellett barátságosabb, gamifikált szerkesztő — ugyanazt a
+   `content.json`-t állítja elő, tehát nincs kockázat.
+3. **A 6 vászon-widget** prioritás szerint, egyenként (javaslat: Image Hotspots → Drag and Drop →
+   Interactive Video → Branching Scenario → Course Presentation). Amíg egy nincs kész, az a típus
+   `.h5p` feltöltéssel (Lumi Desktopból) használható.
+4. **Csomagolás**: a backend állítja össze a `h5p.json`-t (mainLibrary + preloadedDependencies a
+   `library.json`-okból) és zipeli → szabványos `.h5p`, bármely H5P-rendszerbe (Moodle is)
+   exportálható. Lejátszás továbbra is `h5p-standalone`-nal (MIT).
+5. **Library-k** (a lejátszáshoz szükséges JS/CSS) admin által telepítve, verzió-pinnelve; a
+   szerkesztőnk a telepített verzió `semantics.json`-ját olvassa → content type frissítéskor
+   automatikusan követi az új mezőket.
+
+**Mi esik ki ezzel?** A Lumi/GPL sidecar és az iframe-es hivatalos editor (2. fázis eredeti
+terve) — ez a GPL-kérdést (8/2. pont) is megszünteti. Ami marad külső: csak a lejátszó (MIT) és
+a content type library-k (MIT).
+
+**Becslés (nagyságrend):** generikus renderer + csomagolás ~2–3 hét; vásznak darabonként
+~1–2 hét. Összevetésül: 31 típus egyenkénti kézi szerkesztője több hónap lenne.
