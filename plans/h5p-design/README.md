@@ -61,3 +61,18 @@ van. Érintett: Multiple Choice (levonás, `singlePoint`), Summary, Essay (maste
 (rossz válaszok generálása), Column (`useSeparator: auto`), Accordion (egy vagy több nyitott panel) és
 H5P.Audio (a semantics még nincs letöltve). Implementálás előtt mindegyiket össze kell vetni a hivatalos
 forráskóddal (github.com/h5p/<repo>/src).
+
+## Döntés (2026-12-01): kiválasztott típusok
+
+Natívan megvalósítandó: **10, 11, 12, 13, 14, 16, 17, 20, 21, 22, 23, 25, 26, 27, 42, 43, 44, 45, 51, 52, 53,
+54, 55, 59, 60, 61, 63, 65, 66, 75** (30 típus). A többi csak fallback lejátszóval fut (`h5p-standalone`), ha
+valaki `.h5p`-t importál.
+
+Már részben meglévő funkciók, amelyekre építeni lehet:
+- **10 Multiple Choice** és **13 Question Set (csak MC)**: a meglévő `QUIZ` mission (`components/forge/quiz/`) egy
+  és több helyes válaszos kérdéseket, időkorlátot és szerver oldali pontozást tud. Ezt kell H5P-formátumra
+  és az új dizájnra átemelni.
+- **21 Drag the Words**: a meglévő `FILL_IN_BLANK` (`FillInBlankView.tsx`) valójában szó-csempék résekbe
+  helyezése tap-to-place módon. Ez a 21-es típus; a 20-as (gépelős) új.
+- **42 Column** (részben): a `MissionGroup` és a `GroupPlayerPage` már egymás utáni lépéseket játszik le.
+- **45 Text/Image** (részben): a `CONTENT` mission markdown-szöveget és képet tud; videó, hang és rich text nincs.
