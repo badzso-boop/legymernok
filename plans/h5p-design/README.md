@@ -79,3 +79,26 @@ Már részben meglévő funkciók, amelyekre építeni lehet:
   helyezése tap-to-place módon. Ez a 21-es típus; a 20-as (gépelős) új.
 - **42 Column** (részben): a `MissionGroup` és a `GroupPlayerPage` már egymás utáni lépéseket játszik le.
 - **45 Text/Image** (részben): a `CONTENT` mission markdown-szöveget és képet tud; videó, hang és rich text nincs.
+
+## Bonyolultsági sorrend (a kiválasztott 30 típus, könnyűtől a nehézig)
+
+A méret a típus-tervekből jön, a szinteken belüli sorrend becslés (függőségek, újrahasznosítás, meglévő kód).
+
+**1. szint — könnyű (S, ~pár nap):**
+1. 11 Igaz/hamis · 2. 17 Találd ki · 3. 75 QR-kód · 4. 43 Lenyitható panelek · 5. 59 Kép-diavetítés ·
+6. 60 Diagram (saját SVG) · 7. 61 Külső beágyazás (+ infra: CSP/allowlist) · 8. 22 Szavak megjelölése (a 20 parserére épül)
+
+**2. szint — közepes (M, ~1 hét):**
+9. 10 Feleletválasztós (a meglévő QUIZ-ra épül) · 10. 12 Villámkvíz · 11. 51 Médiás feleletválasztós ·
+12. 45 Alapelemek: szöveg/kép/videó/hang (előfeltétel) · 13. 21 Szavak behúzása (meglévő FILL_IN_BLANK) ·
+14. 20 Hézagkitöltés gépeléssel · 15. 25 Párbeszéd-kártyák · 16. 26 Tanulókártyák · 17. 14 Összefoglaló ·
+18. 23 Bekezdések sorba rendezése · 19. 53 Képek sorba rendezése (közös a 23-mal) · 20. 54 Kép–kép párosítás ·
+21. 27 Memóriajáték · 22. 44 Idővonal · 23. 42 Oszlop (konténer-szerződés) · 24. 16 Fejszámolós kvíz (generátor + időzítő)
+
+**3. szint — nehezebb (M+ / L):**
+25. 66 Kérdőív (backend összesítő) · 26. 63 Írássegítő váz · 27. 65 Információs fal (keresés, CSV-import) ·
+28. 55 Több hely keresése képen (vászon-alap is kell, mert a 30/31 nincs kiválasztva) ·
+29. 52 Hézagkitöltés célzott visszajelzéssel (elgépelés-tűrés, hibaminták) · 30. 13 Kérdéssor (minden típust beágyaz)
+
+**Megvalósítási sorrend ≠ bonyolultsági sorrend:** a közös alapok (00/5, `SemanticsForm`) és a 45 előbb kell,
+mint bármelyik típus; a 13 Kérdéssor pedig a végén, amikor már van mit beágyazni.
