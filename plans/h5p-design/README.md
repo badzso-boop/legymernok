@@ -1,0 +1,63 @@
+# H5P-típusok natív megvalósítása: tervek indexe
+
+> Dátum: 2026-12-01 · Kezdd itt: [`00-alapok.md`](00-alapok.md). Ez a közös szabálykönyv: architektúra,
+> tokenek, mozgás, közös komponensek, pontozás és szerkesztő. Minden típus-terv ugyanazt a 10 pontos sablont
+> követi: mobil- és desktop-wireframe, animáció, pontozás, szerkesztő, akadálymentesség, méret és prioritás.
+> Háttér: [`../h5p_support.md`](../h5p_support.md) (9. pont), referencia: `docs/reference/h5p/`.
+
+## Típusok
+
+| # | Típus | Fájl | Méret | Prio |
+|---|---|---|---|---|
+| | **Kvíz** | | | |
+| 10 | Multiple Choice | [10](10-multiple-choice.md) | M | P1 |
+| 11 | True/False | [11](11-true-false.md) | S | P1 |
+| 12 | Single Choice Set | [12](12-single-choice-set.md) | M | P1 |
+| 13 | Question Set (konténer) | [13](13-question-set.md) | L | P1 |
+| 14 | Summary | [14](14-summary.md) | M | P2 |
+| 15 | Essay | [15](15-essay.md) | L | P2 |
+| 16 | Arithmetic Quiz | [16](16-arithmetic-quiz.md) | M | P3 |
+| 17 | Guess the Answer | [17](17-guess-the-answer.md) | S | P3 |
+| | **Szöveg és kártya** | | | |
+| 20 | Fill in the Blanks | [20](20-fill-in-the-blanks.md) | M | P1 |
+| 21 | Drag the Words | [21](21-drag-the-words.md) | M | P1 |
+| 22 | Mark the Words | [22](22-mark-the-words.md) | S | P2 |
+| 23 | Sort the Paragraphs | [23](23-sort-paragraphs.md) | M | P2 |
+| 24 | Crossword | [24](24-crossword.md) | L | P2 |
+| 25 | Dialog Cards | [25](25-dialog-cards.md) | M | P2 |
+| 26 | Flashcards | [26](26-flashcards.md) | M | P2 |
+| 27 | Memory Game | [27](27-memory-game.md) | M | P3 |
+| | **Vizuális (vászon)** | | | |
+| 30 | Drag and Drop | [30](30-drag-and-drop.md) | L | P1 |
+| 31 | Image Hotspots | [31](31-image-hotspots.md) | M | P1 |
+| 32 | Find the Hotspot | [32](32-find-the-hotspot.md) | S | P2 |
+| 33 | Interactive Video | [33](33-interactive-video.md) | XL | P2 |
+| 34 | Branching Scenario | [34](34-branching-scenario.md) | XL | P3 |
+| | **Tartalom és keret** | | | |
+| 40 | Course Presentation | [40](40-course-presentation.md) | XL | P2 |
+| 41 | Interactive Book | [41](41-interactive-book.md) | L | P2 |
+| 42 | Column | [42](42-column.md) | M | P1 |
+| 43 | Accordion | [43](43-accordion.md) | S | P2 |
+| 44 | Timeline | [44](44-timeline.md) | M | P3 |
+| 45 | Text, Advanced Text, Image, Video, Audio | [45](45-alap-media-szoveg.md) | M | P1 |
+| | **Egyéb Hub-típusok (51–78)** | [50 – index](50-egyeb-tipusok-index.md) | | |
+
+## Javasolt ütemezés
+
+1. **Alapok (P1 előfeltétel):** a `components/h5p/shared` komponensei (00/5) és a `motion.ts` presetek; a
+   `SemanticsForm` mezőwidgetekkel (45); a `.h5p` import/export; az `h5p-standalone` fallback.
+2. **P1 kvíz- és szövegtípusok:** 10, 11, 12, 20, 21, majd a 13 és 42 konténerek. Ezzel már teljes, vegyes
+   feladatsor rakható össze.
+3. **P1 vizuális típusok:** 30 és 31 (ezekben készül el a közös vászon-alapkészlet), plus 51 és 52 a 50-es listából.
+4. **P2:** kártyák (25, 26), 14, 15, 22, 23, 24, 32, a tartalom-konténerek (41, 43, 40 lejátszó) és 33.
+5. **P3 és a vászon-szerkesztők maradéka:** 34, 40 szerkesztő, 16, 17, 27, 44, majd igény szerint a többi.
+   Amíg egy típus natívan nincs kész, a fallback lejátszóval futtatható.
+
+## Ellenőrizendő a megvalósítás előtt
+
+A letöltött referencia csak a `semantics.json`/`library.json`/README fájlokat tartalmazza, a típusok JS-forrását
+nem. Ezért néhány terv a hivatalos pontozási részleteket emlékezetből írja le, és ott „ellenőrizendő” jelölés
+van. Érintett: Multiple Choice (levonás, `singlePoint`), Summary, Essay (mastering-plafon), Arithmetic Quiz
+(rossz válaszok generálása), Column (`useSeparator: auto`), Accordion (egy vagy több nyitott panel) és
+H5P.Audio (a semantics még nincs letöltve). Implementálás előtt mindegyiket össze kell vetni a hivatalos
+forráskóddal (github.com/h5p/<repo>/src).
