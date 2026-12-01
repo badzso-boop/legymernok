@@ -143,6 +143,26 @@ Gyakorló/tanuló missionökhöz elfogadható; **vizsgához továbbra is a sajá
 pontozott `QUIZ` típus** a javasolt. Védőkorlátok: `score ≤ max_score` (a mentett meta alapján),
 rate limit, attempt-előzmény megőrzése.
 
+### 5.3 A szerkesztő megjelenése — beilleszthető-e a mi dizájnunkba?
+- **Milyen:** a hivatalos H5P editor űrlap-alapú; a mezőket (szöveg, kép, lista, kérdés-blokk,
+  idővonal Interactive Videónál) a content type `semantics.json`-ja generálja. Alapból világos,
+  kék-fehér „H5P-s” kinézet, **iframe-ben** fut, tehát a mi oldalunk CSS-e nem hat rá.
+- **Amit testre tudunk szabni:**
+  - Lumi `customization.global.styles` (H5PEditor és H5PPlayer konstruktor): saját CSS-fájl
+    injektálása az editorba és a lejátszóba → **színek, betűk, gombok, sötét űrhajós téma**.
+  - `alterLibraryFiles` hook: content type-onként extra CSS/JS.
+  - Az újabb content type-ok **CSS theme-változókra** épülnek (`h5p-theme-variables.css`:
+    fő szín, háttér, szöveg, feedback színek) → a mi design tokenjeinkre átírhatók.
+  - A **keret a miénk**: típusválasztó, fejléc, mentés/előnézet gombok, lépésjelző React-ben,
+    a mi komponenseinkkel; a H5P editor csak a „vászon” középen.
+- **Amit nem:** a belső szerkezet/elrendezés (mezősorrend, widgetek) csak a H5P editor
+  forkolásával változtatható — ezt nem javasoljuk (frissítések elvesznének).
+- **Alternatíva teljes dizájn-kontrollhoz:** néhány egyszerű típushoz (Question Set, Drag the
+  Words, Fill in the Blanks, Dialog Cards) **saját React-szerkesztő**, ami H5P-kompatibilis
+  `content.json`-t generál; a komplex típusok (Interactive Video, Branching Scenario) maradnak a
+  téma-zott hivatalos editorban. → **Javaslat: ez a hibrid.** A PoC-fázisban (7. pont)
+  képernyőképpel ellenőrizzük, mennyire közelíthető a téma.
+
 ---
 
 ## 6. Biztonság (a CLAUDE.md checklista szerint)
