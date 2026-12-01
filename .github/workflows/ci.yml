@@ -146,7 +146,7 @@ jobs:
         run: npm ci
 
       - name: Run E2E Tests (Cypress — mockolt tesztek)
-        uses: cypress-io/github-action@v6
+        uses: cypress-io/github-action@v7
         with:
           working-directory: ./frontend
           start: npm run dev
