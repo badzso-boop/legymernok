@@ -3,6 +3,9 @@
 > Dátum: 2026-12-01 · Kezdd itt: [`00-alapok.md`](00-alapok.md). Ez a közös szabálykönyv: architektúra,
 > tokenek, mozgás, közös komponensek, pontozás és szerkesztő. Minden típus-terv ugyanazt a 10 pontos sablont
 > követi: mobil- és desktop-wireframe, animáció, pontozás, szerkesztő, akadálymentesség, méret és prioritás.
+> **Vizuális irány:** minden típus a mostani QUIZ misszió dizájnját követi (retro-terminál: fekete, monospace,
+> amber/zöld/piros, szögletes kártyák, RetroButton). Ld. [`00-alapok.md` 1.5](00-alapok.md). Ez felülírja a
+> típus-tervek eltérő vizuális részleteit.
 > Háttér: [`../h5p_support.md`](../h5p_support.md) (9. pont), referencia: `docs/reference/h5p/`.
 
 ## Típusok

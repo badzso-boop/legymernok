@@ -29,7 +29,46 @@ animáció teljesen a miénk.
 
 ---
 
+## 1.5 Vizuális referencia: a meglévő QUIZ lejátszó (döntés, 2026-12-01)
+
+**Minden H5P típus lejátszója és szerkesztője a mostani QUIZ misszió dizájnját követi.** Forrás:
+`frontend/src/components/forge/quiz/` (`QuizPlayer.tsx`, `QuestionCardView.tsx`, `QuizSidebar.tsx`,
+`QuestionCard.tsx`, `OptionRow.tsx`) + `components/RetroButton.tsx` + `styles/RetroUI.css`. Ez a szakasz
+**felülírja** a 2. pontot és a típus-tervek ettől eltérő vizuális részleteit (glassmorphism, lekerekített
+csempék, csillagpor). A layout, az interakció, a pontozás és a szerkesztő-logika a típus-tervek szerint marad.
+
+| Elem | QUIZ-minta (ezt kell követni) |
+|---|---|
+| Háttér | fekete (`#000`), a kártya `#0a0a0a`, `2px solid #333` keret, `box-shadow: 0 0 20px rgba(0,0,0,.5)` |
+| Forma | **szögletes** kártyák és csempék (nincs radius), retro-terminál hatás |
+| Betű | `monospace` mindenhol (kérdés `h5`, válasz `body1`, meta `caption`) |
+| Kérdés / feladat-szöveg | bal oldali `4px solid #ffb000` (amber) sáv, `pl: 2` |
+| Kiválasztott állapot | amber `#ffb000` (szöveg + kontroll), alap szöveg `#aaa`, inaktív kontroll `#444` |
+| Hover | `rgba(255,255,255,0.05)` háttér |
+| Helyes / haladás | zöld `#32cd32` (progress-bar, „multi” jelzés, helyes válasz keret) |
+| Hibás / sürgős | piros `#ff4444` + `text-shadow: 0 0 10px #f00` (pl. timer < 60 s) |
+| Fejléc | `[PROGRESS: 3 / 10]` monospace caption, jobbra óra-ikon + `MM:SS` (amber, < 60 s piros), alatta 4 px-es `LinearProgress` (`#222` sín, zöld sáv) |
+| Kártya-címkék | a kártya felső szélére „ráültetett” kis címkék: balra a típus/mód (pl. `SINGLE` / `MULTI`), jobbra `VALUE: 10 PTS`; `#222` háttér, `1px` keret, `0.7rem` monospace |
+| Gombok | `RetroButton` (kerek arcade-gomb, lenyomáskor 4 px süllyedés + glow): **kék** = vissza, **sárga** = tovább, **zöld** = befejezés/ellenőrzés, **piros** = bezárás/újra. Mindig a `MissionPlayerActions` sávban. |
+| Szerkesztő | `QuizSidebar`/`QuestionCard` mintája: `#0a0a0a` panel, `2px #333` elválasztó, input keret `#333` → hover/fókusz amber, label `#888` monospace, helyes opció zöld keret |
+
+**Animáció a retro stílushoz igazítva** (a 4. pont tokenjei maradnak, csak a „kinézet” változik):
+helyes → zöld keret villan (2× 80 ms) + `✓`; hibás → piros keret + rázás (240 ms); kiválasztás → amber
+szín 120 ms alatt; befejezés → pontszám „terminál-számláló” (számok pörögnek, monospace), `+XP` amber
+felirat; a csillagpor/konfetti és a glassmorphism **nem** használandó. `prefers-reduced-motion` szabályai
+változatlanok.
+
+**Megvalósítási megjegyzés:** a QUIZ jelenleg nyers hex színeket használ. A H5P-komponensek ezeket közös
+konstansokból (`theme/retroQuiz.ts`: `amber`, `green`, `red`, `panel`, `border`…) vegyék, ne másolják. Így
+a QUIZ maga is átállítható rájuk, és ha később Light témára is kell változat, egy helyen módosítható.
+Nyitott: Light témán is a fekete retro-nézet maradjon-e (jelenleg a QUIZ témától független)?
+
+---
+
 ## 2. Design-tokenek és témák
+
+> **Megjegyzés:** a színek, formák és animációk tekintetében az **1.5 pont az irányadó**. Az alábbi
+> téma-token leírás csak a QUIZ-on kívüli elemekre (a Shell keret, a háttér) érvényes.
 
 Minden lejátszó és szerkesztő **kizárólag** a meglévő tokenekből színez (`frontend/src/theme/tokens.ts`,
 CSS változók `--color-*`, `--glow-*`), a három témán (`space` / `dark` / `light`) egyaránt.
