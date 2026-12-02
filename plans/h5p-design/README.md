@@ -102,3 +102,9 @@ A méret a típus-tervekből jön, a szinteken belüli sorrend becslés (függő
 
 **Megvalósítási sorrend ≠ bonyolultsági sorrend:** a közös alapok (00/5, `SemanticsForm`) és a 45 előbb kell,
 mint bármelyik típus; a 13 Kérdéssor pedig a végén, amikor már van mit beágyazni.
+
+## Döntés (2026-12-02): H5P-kompatibilitás marad
+
+A natív típusok a hivatalos `content.json` formátumot használják (1:1), a `.h5p` import és export kötelező,
+a pontozás a hivatalos logikát követi, a régebbi verziók `upgrades.js` szerint konvertálódnak. A nem natív
+típusok a `h5p-standalone` fallback lejátszóval futnak. Library-telepítés csak adminnak engedett.
