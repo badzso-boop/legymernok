@@ -32,6 +32,13 @@ import type {
   UpdateFeatureFlagRequest,
 } from "../types/featureFlag";
 import type {
+  H5PAttemptResponse,
+  H5PContentResponse,
+  H5PJson,
+  H5PPlayResponse,
+  SaveH5PContentRequest,
+} from "../types/h5p";
+import type {
   FeedbackIssueResponse,
   CreateFeedbackRequest,
 } from "../types/feedback";
@@ -588,6 +595,53 @@ export const fillInBlankApi = {
     const response = await apiClient.get<LastAttemptResponse>(
       `/missions/${missionId}/fill-in-blank/last-attempt`,
     );
+    return response.data;
+  },
+};
+
+/** H5P-missziók (`/api/h5p/**`, a `h5p_missions` feature flag mögött). */
+export const h5pApi = {
+  getPlay: async (missionId: string): Promise<H5PPlayResponse> => {
+    const response = await apiClient.get<H5PPlayResponse>(`/h5p/missions/${missionId}/play`);
+    return response.data;
+  },
+
+  submitAttempt: async (missionId: string, answers: H5PJson): Promise<H5PAttemptResponse> => {
+    const response = await apiClient.post<H5PAttemptResponse>(`/h5p/missions/${missionId}/attempts`, { answers });
+    return response.data;
+  },
+
+  /** Médiafájl blobként (az `<img>` nem küld Authorization fejlécet, ezért nem lehet közvetlen URL). */
+  getMedia: async (missionId: string, path: string): Promise<Blob> => {
+    const response = await apiClient.get<Blob>(`/h5p/missions/${missionId}/media`, {
+      params: { path },
+      responseType: "blob",
+    });
+    return response.data;
+  },
+
+  getContent: async (missionId: string): Promise<H5PContentResponse> => {
+    const response = await apiClient.get<H5PContentResponse>(`/h5p/missions/${missionId}/content`);
+    return response.data;
+  },
+
+  saveContent: async (missionId: string, data: SaveH5PContentRequest): Promise<H5PContentResponse> => {
+    const response = await apiClient.put<H5PContentResponse>(`/h5p/missions/${missionId}/content`, data);
+    return response.data;
+  },
+
+  importPackage: async (missionId: string, file: File): Promise<H5PContentResponse> => {
+    const form = new FormData();
+    form.append("file", file);
+    // A kliens alapértelmezett "application/json" fejléce mellett az axios JSON-ná alakítaná a FormData-t.
+    const response = await apiClient.post<H5PContentResponse>(`/h5p/missions/${missionId}/import`, form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return response.data;
+  },
+
+  exportPackage: async (missionId: string): Promise<Blob> => {
+    const response = await apiClient.get<Blob>(`/h5p/missions/${missionId}/export`, { responseType: "blob" });
     return response.data;
   },
 };

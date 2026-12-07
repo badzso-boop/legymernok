@@ -27,6 +27,9 @@ import MarkdownStudio from "../../components/domain/mission/MarkdownStudio";
 import QuizContentEditor from "../../components/domain/mission/QuizContentEditor";
 import CodeMissionEditor from "../../components/domain/mission/CodeMissionEditor";
 import FillInBlankEditor from "../../components/admin/FillInBlankEditor";
+import H5PEditorPanel from "../../components/h5p/editors/H5PEditorPanel";
+import { useAuth } from "../../context/AuthContext";
+import { useFeatureFlag } from "../../hooks/useFeatureFlag";
 import { missionEditorBaseSchema, type MissionEditorBaseFormValues } from "../../schemas/missionEditor";
 import type { StarSystemResponse } from "../../types/starSystem";
 
@@ -56,6 +59,8 @@ const MissionEditorPage: React.FC<MissionEditorPageProps> = ({ mode }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { setFormFields, registerFillCallback } = useChatContext();
+  const { hasRole } = useAuth();
+  const h5pEnabled = useFeatureFlag("h5p_missions");
 
   const queryParams = new URLSearchParams(location.search);
   const starSystemIdFromQuery = queryParams.get("starSystemId");
@@ -280,7 +285,11 @@ const MissionEditorPage: React.FC<MissionEditorPageProps> = ({ mode }) => {
   // Forge módban, ha a misszió MÁR létezik, a régi flow sosem engedte
   // szerkeszteni az alapadatokat (csak a tartalmat/kódot) — ezt megtartjuk.
   const showBaseForm = mode === "admin" || isNew;
-  const availableTypes = mode === "admin" ? ADMIN_MISSION_TYPES : FORGE_MISSION_TYPES;
+  // H5P csak bekapcsolt `h5p_missions` flaggel és `h5p:create` joggal választható (UX — a backend is
+  // ellenőrzi); meglévő H5P-missziónál mindig szerepel, hogy a választó ne legyen érvénytelen.
+  const showH5PType = mode === "admin" && ((h5pEnabled && hasRole("h5p:create")) || existingMission?.missionType === "H5P");
+  const availableTypes: readonly string[] =
+    mode === "admin" ? (showH5PType ? [...ADMIN_MISSION_TYPES, "H5P"] : ADMIN_MISSION_TYPES) : FORGE_MISSION_TYPES;
 
   if ((mode === "admin" && isLoadingMission) || (mode === "forge" && !isNew && isLoadingMission)) {
     return (
@@ -558,6 +567,18 @@ const MissionEditorPage: React.FC<MissionEditorPageProps> = ({ mode }) => {
         <GlowCard sx={{ p: 4 }}>
           <CodeMissionEditor missionId={currentId} mode={mode === "admin" ? "template" : "workspace"} />
         </GlowCard>
+      )}
+
+      {!isNew && currentId && effectiveType === "H5P" && (
+        <GlowCard sx={{ p: 4 }}>
+          <H5PEditorPanel missionId={currentId} />
+        </GlowCard>
+      )}
+
+      {isNew && mode === "admin" && missionType === "H5P" && (
+        <Alert severity="info" sx={{ mt: 2 }}>
+          {t("h5p.editor.saveFirst")}
+        </Alert>
       )}
 
       {isNew && mode === "admin" && missionType === "FILL_IN_BLANK" && (

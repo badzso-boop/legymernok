@@ -41,6 +41,7 @@ public class MissionGroupProgressService {
     private final MissionRepository missionRepository;
     private final CadetRepository cadetRepository;
     private final FillInBlankAttemptRepository fillInBlankAttemptRepository;
+    private final com.legymernok.backend.repository.h5p.H5PAttemptRepository h5pAttemptRepository;
     private final MissionResultRepository missionResultRepository;
 
     @Transactional(readOnly = true)
@@ -136,7 +137,7 @@ public class MissionGroupProgressService {
 
     /**
      * A lépés csak akkor teljesíthető, ha a kadét ténylegesen elvégezte: FILL_IN_BLANK-nél
-     * legalább egy sikeres (passed) beküldés, QUIZ-nél legalább egy beküldött eredmény kell.
+     * és H5P-nél legalább egy sikeres (passed) beküldés, QUIZ-nél legalább egy beküldött eredmény kell.
      * A többi típusnak (pl. CONTENT) nincs szerveroldali eredménye, ezeket nem kapuzzuk.
      */
     private void requireStepFulfilled(Cadet cadet, Mission mission) {
@@ -144,6 +145,7 @@ public class MissionGroupProgressService {
             case FILL_IN_BLANK -> fillInBlankAttemptRepository
                     .existsByCadetIdAndMissionIdAndPassedTrue(cadet.getId(), mission.getId());
             case QUIZ -> missionResultRepository.existsByMissionIdAndCadetId(mission.getId(), cadet.getId());
+            case H5P -> h5pAttemptRepository.existsByCadetIdAndMissionIdAndPassedTrue(cadet.getId(), mission.getId());
             default -> true;
         };
         if (!fulfilled) {
