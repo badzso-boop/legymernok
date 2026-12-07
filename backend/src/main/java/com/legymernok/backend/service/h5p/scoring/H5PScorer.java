@@ -26,6 +26,48 @@ public interface H5PScorer {
      */
     ScoreResult score(JsonNode content, JsonNode answers, boolean revealSolutions);
 
+    // ── Lépésenkénti (munkamenetes) típusok — pl. a villámkvíz kérdésenként azonnal visszajelez ──
+
+    /** Igaz, ha a típus szerver oldali munkamenetben, lépésenként pontoz (ld. {@code h5p_sessions}). */
+    default boolean usesSession() {
+        return false;
+    }
+
+    /** Új munkamenet kezdőállapota (pl. a válaszok kevert sorrendje). */
+    default ObjectNode newSessionState(JsonNode content) {
+        throw new UnsupportedOperationException();
+    }
+
+    /** A lejátszónak küldhető tartalom a munkamenet szerint (kevert sorrend, már megválaszolt lépések). */
+    default JsonNode sanitizeForPlayer(JsonNode content, ObjectNode sessionState) {
+        return sanitizeForPlayer(content);
+    }
+
+    /**
+     * Egy lépés kiértékelése; a {@code sessionState}-et helyben módosítja (zárolja a választ).
+     * @return a lépés visszajelzése a kliensnek
+     */
+    default ObjectNode checkStep(JsonNode content, ObjectNode sessionState, JsonNode step) {
+        throw new UnsupportedOperationException();
+    }
+
+    /** A munkamenet kliensnek szóló nézete (folytatáshoz: hol tart, mit válaszolt már). */
+    default JsonNode sessionView(JsonNode content, ObjectNode sessionState) {
+        return null;
+    }
+
+    /** Végső pontszám a munkamenetből (a kliens válasza helyett). */
+    default ScoreResult scoreSession(JsonNode content, ObjectNode sessionState) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Mentéskor/importkor: a tartalom szerkezetileg lejátszható-e (különben pl. egy hiányos kérdés miatt a
+     * misszió teljesíthetetlen lenne). @throws InvalidRequestException ha nem
+     */
+    default void validateContent(JsonNode content) {
+    }
+
     /** Engedi-e a tartalom az újrapróbálást ({@code behaviour.enableRetry}, alapból igen). */
     default boolean retryEnabled(JsonNode content) {
         return content.path("behaviour").path("enableRetry").asBoolean(true);

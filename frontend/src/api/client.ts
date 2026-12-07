@@ -611,6 +611,12 @@ export const h5pApi = {
     return response.data;
   },
 
+  /** Lépésenkénti típus (villámkvíz) egy lépése; a szerver zárolja a választ és visszajelez. */
+  step: async (missionId: string, step: H5PJson): Promise<H5PJson> => {
+    const response = await apiClient.post<H5PJson>(`/h5p/missions/${missionId}/steps`, { step });
+    return response.data;
+  },
+
   /** Médiafájl blobként (az `<img>` nem küld Authorization fejlécet, ezért nem lehet közvetlen URL). */
   getMedia: async (missionId: string, path: string): Promise<Blob> => {
     const response = await apiClient.get<Blob>(`/h5p/missions/${missionId}/media`, {

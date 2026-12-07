@@ -12,6 +12,7 @@ import com.legymernok.backend.model.mission.Mission;
 import com.legymernok.backend.model.mission.MissionType;
 import com.legymernok.backend.repository.cadet.CadetRepository;
 import com.legymernok.backend.repository.h5p.H5PContentRepository;
+import com.legymernok.backend.repository.h5p.H5PSessionRepository;
 import com.legymernok.backend.repository.mission.MissionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -53,6 +54,8 @@ public class H5PContentService {
     private final H5PNativeTypeRegistry nativeTypeRegistry;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
+    private final H5PSessionRepository sessionRepository;
+    private final com.legymernok.backend.service.h5p.scoring.H5PScorerRegistry scorerRegistry;
 
     /** Streamelt export: a hívó a {@code writer}-rel írja a zipet a válaszba. */
     public record ExportedPackage(String filename, ExportWriter writer) {}
@@ -74,6 +77,7 @@ public class H5PContentService {
         H5PPackageService.ParsedPackage parsed;
         try {
             parsed = packageService.parse(packageStream, storageService.sinkFor(newStorageKey));
+            validateForPlayer(parsed.mainLibrary(), readJson(parsed.contentJson()));
         } catch (RuntimeException e) {
             storageService.deleteContent(newStorageKey);
             throw e;
@@ -96,6 +100,8 @@ public class H5PContentService {
                 content.setH5pJson(parsed.h5pJson());
                 content.setStorageKey(newStorageKey);
                 H5PContent saved = contentRepository.saveAndFlush(content);
+                // A félbehagyott lépésenkénti kitöltések a régi tartalomhoz tartoznak.
+                sessionRepository.deleteAllByMissionId(missionId);
 
                 afterCompletion(committed -> {
                     if (!committed) {
@@ -161,6 +167,7 @@ public class H5PContentService {
         if (contentJson.getBytes(StandardCharsets.UTF_8).length > H5PPackageService.MAX_CONTENT_JSON) {
             throw new InvalidRequestException("A H5P-tartalom túl nagy.");
         }
+        validateForPlayer(request.getMainLibrary(), request.getContent());
 
         H5PContent content = contentRepository.findByMissionIdForUpdate(missionId)
                 .orElseGet(() -> H5PContent.builder().mission(mission).storageKey(UUID.randomUUID()).build());
@@ -171,8 +178,14 @@ public class H5PContentService {
         content.setMajorVersion(version.major());
         content.setMinorVersion(version.minor());
         content.setTitle(title);
+        // Csak tényleges tartalomváltozáskor szakítjuk meg a folyamatban lévő kitöltéseket (pl. címnél nem).
+        boolean contentChanged = content.getContentJson() == null
+                || !readJson(content.getContentJson()).equals(request.getContent());
         content.setContentJson(contentJson);
         H5PContent saved = contentRepository.saveAndFlush(content);
+        if (contentChanged) {
+            sessionRepository.deleteAllByMissionId(missionId);
+        }
         log.info("H5P content saved for mission {} by '{}' ({})", missionId, currentUser.getUsername(), request.getMainLibrary());
         return toResponse(saved);
     }
@@ -210,6 +223,11 @@ public class H5PContentService {
                 action.accept(status == STATUS_COMMITTED);
             }
         });
+    }
+
+    /** A típus pontozója szerint lejátszható-e a tartalom (ha már van natív pontozója). */
+    private void validateForPlayer(String mainLibrary, JsonNode content) {
+        scorerRegistry.find(mainLibrary).ifPresent(scorer -> scorer.validateContent(content));
     }
 
     private Mission loadH5PMission(UUID missionId) {
