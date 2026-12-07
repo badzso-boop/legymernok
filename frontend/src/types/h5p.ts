@@ -20,6 +20,8 @@ export interface H5PPlayResponse {
   content: H5PJson;
   meta: H5PJson;
   lastAttempt: H5PAttemptResponse | null;
+  /** Lépésenkénti típusoknál (villámkvíz) a szerver oldali munkamenet állása. */
+  session?: H5PJson | null;
 }
 
 export interface H5PContentResponse {
@@ -104,4 +106,29 @@ export interface H5PPlayerProps<C extends H5PJson = H5PJson> {
   onComplete?: () => void;
   /** A kadét korábban már sikeresen teljesítette — a „Tovább” ekkor új kitöltés nélkül is elérhető. */
   alreadyPassed?: boolean;
+  /** Lépésenkénti típusok: a munkamenet állása, egy lépés beküldése, és újrakezdés (új munkamenet). */
+  session?: H5PJson | null;
+  onStep?: (step: H5PJson) => Promise<H5PJson>;
+  onRestart?: () => void;
+}
+
+/** H5P.SingleChoiceSet (villámkvíz): minden kérdés ELSŐ válasza a helyes (a lejátszó a szervertől kevert sorrendet kap). */
+export interface SingleChoiceSetContent extends H5PJson {
+  choices: { question: string; answers: string[] }[];
+  behaviour?: {
+    autoContinue?: boolean;
+    timeoutCorrect?: number;
+    timeoutWrong?: number;
+    enableRetry?: boolean;
+    passPercentage?: number;
+  } & H5PJson;
+}
+
+export interface SingleChoiceStepFeedback {
+  question: number;
+  answer: number;
+  correct: boolean;
+  correctAnswer: number;
+  done: boolean;
+  total: number;
 }
