@@ -1,0 +1,70 @@
+# h5p.org dokumentáció — helyi másolat
+
+Letöltve: 2026-12-01. Forrás: https://h5p.org/documentation
+
+- [Allowed File Extensions](allowed-file-extensions.md) — <https://h5p.org/allowed-file-extensions>
+- [Analyzing results and answers](documentation_for-authors_analyzing-results-and-answers.md) — <https://h5p.org/documentation/for-authors/analyzing-results-and-answers>
+- [Authoring tool customization](documentation_for-developers_authoring-tool-customization.md) — <https://h5p.org/documentation/for-developers/authoring-tool-customization>
+- [Best practice](documentation_for-developers_best-practices.md) — <https://h5p.org/documentation/for-developers/best-practices>
+- [Code style](code-style.md) — <https://h5p.org/code-style>
+- [Coding guidelines](documentation_for-developers_coding-guidelines.md) — <https://h5p.org/documentation/for-developers/coding-guidelines>
+- [Content author guide](documentation_for-authors.md) — <https://h5p.org/documentation/for-authors/>
+- [Content Type Accessibility](documentation_installation_content-type-accessibility.md) — <https://h5p.org/documentation/installation/content-type-accessibility>
+- [Content Type Development](library-development.md) — <https://h5p.org/library-development>
+- [Content Type Hub Cache](hub-docs_content-type-cache.md) — <https://h5p.org/hub-docs/content-type-cache>
+- [Content Type Hub FAQ](hub-docs_faq.md) — <https://h5p.org/hub-docs/faq>
+- [Content Type Hub](hub-docs_getting-started.md) — <https://h5p.org/hub-docs/getting-started>
+- [Content upgrade](documentation_developers_content-upgrade.md) — <https://h5p.org/documentation/developers/content-upgrade>
+- [Contracts](documentation_for-developers_contracts-and-addons.md) — <https://h5p.org/documentation/for-developers/contracts-and-addons>
+- [Contribute code (Pull requests) to existing H5P libraries](documentation_contributing_contribute-pull-requests.md) — <https://h5p.org/documentation/contributing/contribute-pull-requests>
+- [Customize and Extend](node_2692.md) — <https://h5p.org/node/2692>
+- [Developer guide](developers.md) — <https://h5p.org/developers>
+- [Documentation](documentation.md) — <https://h5p.org/documentation>
+- [Drag the Words Tutorial](documentation_content-author-guide_tutorials-for-authors_drag-the-words.md) — <https://h5p.org/documentation/content-author-guide/tutorials-for-authors/drag-the-words>
+- [Drupal installation guides](documentation_setup_drupal.md) — <https://h5p.org/documentation/setup/drupal>
+- [Embed H5P content in Moodle](documentation_for-authors_h5p-for-moodle.md) — <https://h5p.org/documentation/for-authors/h5p-for-moodle>
+- [Examples and Downloads](content-types-and-applications.md) — <https://h5p.org/content-types-and-applications>
+- [File Structure](specification.md) — <https://h5p.org/specification>
+- [Guides](node_2829.md) — <https://h5p.org/node/2829>
+- [H5P and xAPI](documentation_x-api.md) — <https://h5p.org/documentation/x-api>
+- [H5P in Brightspace](documentation_for-authors_h5p-for-brightspace.md) — <https://h5p.org/documentation/for-authors/h5p-for-brightspace>
+- [H5P Settings](node_63122.md) — <https://h5p.org/node/63122>
+- [How to separate your code into libraries](documentation_for-developers_best-practices_separating-code-into-libraries.md) — <https://h5p.org/documentation/for-developers/best-practices/separating-code-into-libraries>
+- [Importing and exporting](documentation_for-authors_import-and-export.md) — <https://h5p.org/documentation/for-authors/import-and-export>
+- [Install &amp; update content types](update-all-content-types.md) — <https://h5p.org/update-all-content-types>
+- [Integrations](node_287135.md) — <https://h5p.org/node/287135>
+- [jQuery usage and integration](documentation_for-developers_jquery-and-h5p.md) — <https://h5p.org/documentation/for-developers/jquery-and-h5p>
+- [Library administration](library-administration.md) — <https://h5p.org/library-administration>
+- [Library Definition (library.json)](library-definition.md) — <https://h5p.org/library-definition>
+- [Licensing](licensing.md) — <https://h5p.org/licensing>
+- [Mark the Words Tutorial](documentation_content-author-guide_tutorials-for-authors_mark-the-words.md) — <https://h5p.org/documentation/content-author-guide/tutorials-for-authors/mark-the-words>
+- [Mathematical expressions in H5Ps](mathematical-expressions.md) — <https://h5p.org/mathematical-expressions>
+- [Memory Game Tutorial](documentation_content-author-guide_tutorials-for-authors_memory-game.md) — <https://h5p.org/documentation/content-author-guide/tutorials-for-authors/memory-game>
+- [Multilingual content](multilingual-content.md) — <https://h5p.org/multilingual-content>
+- [Overview of the Content Type Hub](hub-docs_content-type-hub-overview.md) — <https://h5p.org/hub-docs/content-type-hub-overview>
+- [Package Definition (h5p.json)](documentation_developers_json-file-definitions.md) — <https://h5p.org/documentation/developers/json-file-definitions>
+- [Platform Integration Development](creating-your-own-h5p-plugin.md) — <https://h5p.org/creating-your-own-h5p-plugin>
+- [Question type contract](documentation_developers_contracts.md) — <https://h5p.org/documentation/developers/contracts>
+- [Responsive design](documentation_for-developers_responsive-design.md) — <https://h5p.org/documentation/for-developers/responsive-design>
+- [Security model](documentation_installation_security.md) — <https://h5p.org/documentation/installation/security>
+- [Security](node_2778.md) — <https://h5p.org/node/2778>
+- [Semantics Definition (semantics.json)](semantics.md) — <https://h5p.org/semantics>
+- [Set up H5P for Drupal 7](documentation_setup_drupal7.md) — <https://h5p.org/documentation/setup/drupal7>
+- [Set up H5P for Drupal 8](documentation_setup_drupal8.md) — <https://h5p.org/documentation/setup/drupal8>
+- [Set up H5P for WordPress](documentation_setup_wordpress.md) — <https://h5p.org/documentation/setup/wordpress>
+- [Single Choice Set Tutorial](documentation_content-author-guide_tutorials-for-authors_single-choice-set.md) — <https://h5p.org/documentation/content-author-guide/tutorials-for-authors/single-choice-set>
+- [The .h5p Specification](documentation_developers_h5p-specification.md) — <https://h5p.org/documentation/developers/h5p-specification>
+- [The basics](documentation_for-authors_the-basics.md) — <https://h5p.org/documentation/for-authors/the-basics>
+- [Timeline Tutorial](documentation_content-author-guide_tutorials-for-authors_timeline.md) — <https://h5p.org/documentation/content-author-guide/tutorials-for-authors/timeline>
+- [Translate libraries](documentation_for-developers_translate-h5p-libraries.md) — <https://h5p.org/documentation/for-developers/translate-h5p-libraries>
+- [Troubleshooting H5P errors](documentation_troubleshooting.md) — <https://h5p.org/documentation/troubleshooting>
+- [Troubleshooting PHP](documentation_troubleshooting-php.md) — <https://h5p.org/documentation/troubleshooting-php>
+- [Tutorials for authors](documentation_for-authors_tutorials.md) — <https://h5p.org/documentation/for-authors/tutorials>
+- [Tutorials](node_2827.md) — <https://h5p.org/node/2827>
+- [Using H5P in Moodle via LTI](documentation_for-authors_h5p-for-moodle-via-lti.md) — <https://h5p.org/documentation/for-authors/h5p-for-moodle-via-lti>
+- [Using H5P with Blackboard](documentation_for-authors_h5p-for-blackboard.md) — <https://h5p.org/documentation/for-authors/h5p-for-blackboard>
+- [Using H5P with Canvas by Instructure](documentation_for-authors_h5p-for-canvas.md) — <https://h5p.org/documentation/for-authors/h5p-for-canvas>
+- [Using the hub](hub-docs_using-the-hub.md) — <https://h5p.org/hub-docs/using-the-hub>
+- [Visual Changes (CSS overrides)](documentation_for-developers_visual-changes.md) — <https://h5p.org/documentation/for-developers/visual-changes>
+- [Why develop for H5P?](node_3150.md) — <https://h5p.org/node/3150>
+- [Working with xAPI statements](node_3391.md) — <https://h5p.org/node/3391>
