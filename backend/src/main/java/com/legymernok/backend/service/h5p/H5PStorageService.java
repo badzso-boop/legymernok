@@ -71,7 +71,11 @@ public class H5PStorageService {
     }
 
     public InputStream openContentFile(UUID storageKey, String relativePath) throws IOException {
-        return Files.newInputStream(resolveInside(contentDir(storageKey), relativePath));
+        Path file = resolveInside(contentDir(storageKey), relativePath);
+        if (!Files.isRegularFile(file)) {
+            throw new java.nio.file.NoSuchFileException(relativePath);
+        }
+        return Files.newInputStream(file);
     }
 
     /** Best effort: a hiba csak logolódik. */

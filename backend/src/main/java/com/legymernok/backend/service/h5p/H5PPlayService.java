@@ -6,14 +6,13 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.legymernok.backend.dto.h5p.H5PAttemptResponse;
 import com.legymernok.backend.dto.h5p.H5PPlayResponse;
 import com.legymernok.backend.exception.InvalidRequestException;
+import com.legymernok.backend.exception.ResourceConflictException;
 import com.legymernok.backend.exception.ResourceNotFoundException;
-import com.legymernok.backend.model.ConnectTable.CadetMission;
 import com.legymernok.backend.model.cadet.Cadet;
 import com.legymernok.backend.model.h5p.H5PAttempt;
 import com.legymernok.backend.model.h5p.H5PContent;
 import com.legymernok.backend.model.h5p.H5PSession;
 import com.legymernok.backend.model.mission.Mission;
-import com.legymernok.backend.model.mission.MissionStatus;
 import com.legymernok.backend.model.mission.MissionType;
 import com.legymernok.backend.repository.ConnectTables.CadetMissionRepository;
 import com.legymernok.backend.repository.cadet.CadetRepository;
@@ -33,7 +32,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -123,8 +121,18 @@ public class H5PPlayService {
     public H5PAttemptResponse submit(UUID missionId, JsonNode answers) {
         Cadet cadet = getCurrentAuthenticatedUser();
         H5PContent content = loadContent(missionId);
+        if (writeJson(answers).getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_ANSWERS_JSON) {
+            throw new InvalidRequestException("A beküldött válasz túl nagy.");
+        }
         H5PScorer scorer = scorerFor(content);
         JsonNode contentJson = readJson(content.getContentJson());
+        // enableRetry=false: a hivatalos lejátszóban egyetlen próbálkozás van — a szerver is ezt érvényesíti,
+        // különben újratöltéssel/közvetlen hívással korlátlanul lehetne próbálkozni.
+        boolean retryEnabled = scorer.retryEnabled(contentJson);
+        if (!retryEnabled && attemptRepository.existsByCadetIdAndMissionId(cadet.getId(), missionId)) {
+            throw new ResourceConflictException("H5PAttempt", "missionId", missionId,
+                    "Ennél a feladatnál csak egy próbálkozás engedélyezett.");
+        }
         String answersJson;
         H5PScorer.ScoreResult result;
         if (scorer.usesSession()) {
@@ -135,11 +143,8 @@ public class H5PPlayService {
             answersJson = session.getState();
             sessionRepository.delete(session);
         } else {
-            answersJson = writeJson(answers);
-            if (answersJson.length() > MAX_ANSWERS_JSON) {
-                throw new InvalidRequestException("A beküldött válasz túl nagy.");
-            }
-            result = scorer.score(contentJson, answers);
+            result = scorer.score(contentJson, answers, !retryEnabled);
+            answersJson = writeJson(result.normalizedAnswers());
         }
 
         Mission mission = content.getMission();
@@ -176,18 +181,9 @@ public class H5PPlayService {
         }
     }
 
+    /** Upsert (ON CONFLICT): két egyidejű első sikeres beküldés se bukjon unique-sértéssel. */
     private void markCompleted(Cadet cadet, Mission mission) {
-        CadetMission cadetMission = cadetMissionRepository.findByCadetIdAndMissionId(cadet.getId(), mission.getId())
-                .orElseGet(() -> CadetMission.builder()
-                        .cadet(cadet)
-                        .mission(mission)
-                        .startedAt(Instant.now())
-                        .build());
-        if (cadetMission.getStatus() != MissionStatus.COMPLETED) {
-            cadetMission.setStatus(MissionStatus.COMPLETED);
-            cadetMission.setCompletedAt(Instant.now());
-            cadetMissionRepository.save(cadetMission);
-        }
+        cadetMissionRepository.upsertCompleted(cadet.getId(), mission.getId());
     }
 
     private ObjectNode readState(H5PSession session) {

@@ -23,7 +23,7 @@ function shuffledIndices(count: number): number[] {
  * A helyességet a szerver dönti el (a tartalomban nincs `correct`); a válasz az EREDETI indexeket
  * küldi, a keverés csak megjelenítés.
  */
-const MultiChoicePlayer: React.FC<H5PPlayerProps<MultiChoiceContent>> = ({ missionId, content, meta, onSubmit, onComplete }) => {
+const MultiChoicePlayer: React.FC<H5PPlayerProps<MultiChoiceContent>> = ({ missionId, content, meta, onSubmit, onComplete, alreadyPassed }) => {
   const { t } = useTranslation();
   const answers = useMemo(() => content.answers ?? [], [content.answers]);
   const singleAnswer = meta.singleAnswer === true;
@@ -104,7 +104,7 @@ const MultiChoicePlayer: React.FC<H5PPlayerProps<MultiChoiceContent>> = ({ missi
         {result && !result.passed && enableRetry && (
           <RetroButton color="red" labelKey="h5p.player.retry" onClick={retry} data-cy="h5p-retry-btn" />
         )}
-        {result?.passed && onComplete && (
+        {(result?.passed || (alreadyPassed && !result)) && onComplete && (
           <RetroButton color="yellow" labelKey="h5p.player.next" onClick={onComplete} data-cy="h5p-next-btn" />
         )}
       </MissionPlayerActions>

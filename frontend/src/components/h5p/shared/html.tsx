@@ -47,14 +47,17 @@ export function htmlToPlainText(html: string): string {
   return blocks.join("\n");
 }
 
+/** Sima szöveg HTML-escape-elése (a H5P egyes mezői — pl. igaz/hamis visszajelzés — sima szövegek). */
+export function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
 /** Sima szöveg → H5P-kompatibilis HTML (escape-elve, soronként `<p>`). */
 export function plainTextToHtml(text: string): string {
-  const escape = (s: string) =>
-    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   return text
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
-    .map((line) => `<p>${escape(line)}</p>`)
+    .map((line) => `<p>${escapeHtml(line)}</p>`)
     .join("\n");
 }

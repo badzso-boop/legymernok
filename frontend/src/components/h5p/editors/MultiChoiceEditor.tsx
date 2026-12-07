@@ -3,7 +3,7 @@ import { Box, Checkbox, FormControlLabel, IconButton, MenuItem, TextField, Toolt
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { retroQuiz } from "../../../theme/retroQuiz";
-import { MAX_ANSWERS } from "./multiChoiceModel";
+import { MAX_ANSWERS, MC_BEHAVIOUR_DEFAULTS } from "./multiChoiceModel";
 import HtmlTextField from "./HtmlTextField";
 import { retroFieldSx } from "./retroFieldSx";
 import type { MultiChoiceAnswer, MultiChoiceContent } from "../../../types/h5p";
@@ -149,7 +149,7 @@ const MultiChoiceEditor: React.FC<Props> = ({ value, onChange }) => {
             key={key}
             control={
               <Checkbox
-                checked={behaviour[key] ?? key !== "singlePoint"}
+                checked={behaviour[key] ?? MC_BEHAVIOUR_DEFAULTS[key]}
                 onChange={(e) => setBehaviour({ [key]: e.target.checked })}
                 sx={{ color: retroQuiz.control, "&.Mui-checked": { color: retroQuiz.amber } }}
               />

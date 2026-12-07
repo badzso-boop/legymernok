@@ -79,6 +79,6 @@ class SingleChoiceSetScorerTest {
 
     @Test
     void clientAnswersPath_isNotSupported() throws Exception {
-        assertThrows(InvalidRequestException.class, () -> scorer.score(content(), om.readTree("{}")));
+        assertThrows(InvalidRequestException.class, () -> scorer.score(content(), om.readTree("{}"), true));
     }
 }

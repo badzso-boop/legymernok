@@ -35,18 +35,18 @@ class MultiChoiceScorerTest {
     void multiAnswer_withoutSinglePoint_scoresCorrectMinusWrong_clampedAtZero() throws Exception {
         JsonNode c = content("{\"type\":\"auto\",\"singlePoint\":false,\"passPercentage\":100}", true, true, false);
 
-        assertThat(scorer.score(c, selected(0, 1)).score()).isEqualTo(2);
-        assertThat(scorer.score(c, selected(0, 1)).maxScore()).isEqualTo(2);
-        assertThat(scorer.score(c, selected(0, 1)).passed()).isTrue();
-        assertThat(scorer.score(c, selected(0, 2)).score()).isZero();
-        assertThat(scorer.score(c, selected(2)).score()).isZero();
-        assertThat(scorer.score(c, selected(0)).passed()).isFalse();
+        assertThat(scorer.score(c, selected(0, 1), true).score()).isEqualTo(2);
+        assertThat(scorer.score(c, selected(0, 1), true).maxScore()).isEqualTo(2);
+        assertThat(scorer.score(c, selected(0, 1), true).passed()).isTrue();
+        assertThat(scorer.score(c, selected(0, 2), true).score()).isZero();
+        assertThat(scorer.score(c, selected(2), true).score()).isZero();
+        assertThat(scorer.score(c, selected(0), true).passed()).isFalse();
     }
 
     @Test
     void multiAnswer_passPercentageBelow100_canPassPartially() throws Exception {
         JsonNode c = content("{\"type\":\"multi\",\"singlePoint\":false,\"passPercentage\":50}", true, true, false, false);
-        H5PScorer.ScoreResult r = scorer.score(c, selected(0));
+        H5PScorer.ScoreResult r = scorer.score(c, selected(0), true);
         assertThat(r.score()).isEqualTo(1);
         assertThat(r.maxScore()).isEqualTo(2);
         assertThat(r.passed()).isTrue();
@@ -55,45 +55,45 @@ class MultiChoiceScorerTest {
     @Test
     void singlePoint_givesOnePointOnlyWhenThresholdReached() throws Exception {
         JsonNode c = content("{\"type\":\"auto\",\"singlePoint\":true,\"passPercentage\":100}", true, true, false);
-        assertThat(scorer.score(c, selected(0, 1)).score()).isEqualTo(1);
-        assertThat(scorer.score(c, selected(0, 1)).maxScore()).isEqualTo(1);
-        assertThat(scorer.score(c, selected(0)).score()).isZero();
+        assertThat(scorer.score(c, selected(0, 1), true).score()).isEqualTo(1);
+        assertThat(scorer.score(c, selected(0, 1), true).maxScore()).isEqualTo(1);
+        assertThat(scorer.score(c, selected(0), true).score()).isZero();
     }
 
     @Test
     void singleAnswer_autoWithOneCorrect_maxIsOne_andRejectsMultipleSelections() throws Exception {
         JsonNode c = content("{\"type\":\"auto\",\"singlePoint\":false}", false, true, false);
         assertThat(scorer.playerMeta(c).path("singleAnswer").asBoolean()).isTrue();
-        assertThat(scorer.score(c, selected(1)).score()).isEqualTo(1);
-        assertThat(scorer.score(c, selected(1)).maxScore()).isEqualTo(1);
-        assertThat(scorer.score(c, selected(0)).score()).isZero();
-        assertThrows(InvalidRequestException.class, () -> scorer.score(c, selected(0, 1)));
+        assertThat(scorer.score(c, selected(1), true).score()).isEqualTo(1);
+        assertThat(scorer.score(c, selected(1), true).maxScore()).isEqualTo(1);
+        assertThat(scorer.score(c, selected(0), true).score()).isZero();
+        assertThrows(InvalidRequestException.class, () -> scorer.score(c, selected(0, 1), true));
     }
 
     @Test
     void blankIsCorrect_noSelectionGetsFullScore() throws Exception {
         JsonNode c = content("{\"type\":\"multi\",\"singlePoint\":false}", false, false);
-        assertThat(scorer.score(c, selected()).score()).isEqualTo(1);
-        assertThat(scorer.score(c, selected()).passed()).isTrue();
-        assertThat(scorer.score(c, selected(0)).score()).isZero();
+        assertThat(scorer.score(c, selected(), true).score()).isEqualTo(1);
+        assertThat(scorer.score(c, selected(), true).passed()).isTrue();
+        assertThat(scorer.score(c, selected(0), true).score()).isZero();
     }
 
     @Test
     void missingBehaviour_usesPlayerDefaults_singlePointAndPass100() throws Exception {
         JsonNode c = om.readTree("{\"answers\":[{\"text\":\"a\",\"correct\":true},{\"text\":\"b\",\"correct\":true}]}");
-        assertThat(scorer.score(c, selected(0)).score()).isZero();
-        assertThat(scorer.score(c, selected(0, 1)).score()).isEqualTo(1);
-        assertThat(scorer.score(c, selected(0, 1)).maxScore()).isEqualTo(1);
+        assertThat(scorer.score(c, selected(0), true).score()).isZero();
+        assertThat(scorer.score(c, selected(0, 1), true).score()).isEqualTo(1);
+        assertThat(scorer.score(c, selected(0, 1), true).maxScore()).isEqualTo(1);
     }
 
     @Test
     void invalidSelections_areRejected() throws Exception {
         JsonNode c = content("{\"type\":\"multi\"}", true, false);
-        assertThrows(InvalidRequestException.class, () -> scorer.score(c, selected(5)));
-        assertThrows(InvalidRequestException.class, () -> scorer.score(c, selected(-1)));
-        assertThrows(InvalidRequestException.class, () -> scorer.score(c, selected(0, 0)));
-        assertThrows(InvalidRequestException.class, () -> scorer.score(c, om.readTree("{\"selected\":\"0\"}")));
-        assertThrows(InvalidRequestException.class, () -> scorer.score(c, om.readTree("{}")));
+        assertThrows(InvalidRequestException.class, () -> scorer.score(c, selected(5), true));
+        assertThrows(InvalidRequestException.class, () -> scorer.score(c, selected(-1), true));
+        assertThrows(InvalidRequestException.class, () -> scorer.score(c, selected(0, 0), true));
+        assertThrows(InvalidRequestException.class, () -> scorer.score(c, om.readTree("{\"selected\":\"0\"}"), true));
+        assertThrows(InvalidRequestException.class, () -> scorer.score(c, om.readTree("{}"), true));
     }
 
     @Test
@@ -109,10 +109,34 @@ class MultiChoiceScorerTest {
     @Test
     void feedback_hidesUnselectedCorrectnessWhenSolutionsDisabled() throws Exception {
         JsonNode c = content("{\"type\":\"multi\",\"singlePoint\":false,\"enableSolutionsButton\":false}", true, true);
-        JsonNode fb = scorer.score(c, selected(0)).feedback();
+        JsonNode fb = scorer.score(c, selected(0), true).feedback();
         assertThat(fb.path("answers").get(0).path("correct").asBoolean()).isTrue();
         assertThat(fb.path("answers").get(0).path("feedback").asText()).isEqualTo("cf0");
         assertThat(fb.path("answers").get(1).has("correct")).isFalse();
         assertThat(fb.path("answers").get(1).path("feedback").asText()).isEqualTo("nf1");
+    }
+
+    @Test
+    void failedAttemptWithRetryAllowed_doesNotRevealUnselectedCorrectAnswers() throws Exception {
+        JsonNode c = content("{\"type\":\"multi\",\"singlePoint\":false}", true, true, false);
+        JsonNode fb = scorer.score(c, selected(0), false).feedback();
+        assertThat(fb.path("showSolutions").asBoolean()).isFalse();
+        assertThat(fb.path("answers").get(0).path("correct").asBoolean()).as("a kiválasztotté látszik").isTrue();
+        assertThat(fb.path("answers").get(1).has("correct")).isFalse();
+    }
+
+    @Test
+    void emptySelection_doesNotRevealSolutions_whenInputRequired() throws Exception {
+        JsonNode c = content("{\"type\":\"multi\",\"singlePoint\":false}", true, false);
+        JsonNode fb = scorer.score(c, selected(), true).feedback();
+        assertThat(fb.path("showSolutions").asBoolean()).isFalse();
+        assertThat(fb.path("answers").get(0).has("correct")).isFalse();
+    }
+
+    @Test
+    void normalizedAnswers_containOnlySortedSelection() throws Exception {
+        JsonNode c = content("{\"type\":\"multi\"}", true, false, true);
+        JsonNode answers = om.readTree("{\"selected\":[2,0],\"junk\":\"" + "x".repeat(100) + "\"}");
+        assertThat(scorer.score(c, answers, true).normalizedAnswers().toString()).isEqualTo("{\"selected\":[0,2]}");
     }
 }

@@ -10,5 +10,7 @@ public interface H5PAttemptRepository extends JpaRepository<H5PAttempt, UUID> {
 
     boolean existsByCadetIdAndMissionIdAndPassedTrue(UUID cadetId, UUID missionId);
 
+    boolean existsByCadetIdAndMissionId(UUID cadetId, UUID missionId);
+
     Optional<H5PAttempt> findFirstByCadetIdAndMissionIdOrderBySubmittedAtDesc(UUID cadetId, UUID missionId);
 }

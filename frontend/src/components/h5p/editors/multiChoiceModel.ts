@@ -3,6 +3,18 @@ import type { MultiChoiceContent } from "../../../types/h5p";
 
 export const MAX_ANSWERS = 10;
 
+/**
+ * Amit a lejátszó/pontozó hiányzó kulcsnál ténylegesen használ (a hivatalos lejátszó `defaults`-a —
+ * NEM a semantics.json szerkesztő-alapértéke): így egy importált, hiányos tartalomnál is azt látja a
+ * tanár, ami a kadétra vonatkozik.
+ */
+export const MC_BEHAVIOUR_DEFAULTS = {
+  randomAnswers: false,
+  singlePoint: true,
+  enableRetry: true,
+  enableSolutionsButton: true,
+} as const;
+
 /** Új feladat alapértelmezései a hivatalos semantics.json szerint (Moodle-be exportálva is érvényes). */
 export function newMultiChoiceContent(): MultiChoiceContent {
   return {

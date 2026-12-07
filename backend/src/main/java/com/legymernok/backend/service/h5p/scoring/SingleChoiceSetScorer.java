@@ -120,7 +120,7 @@ public class SingleChoiceSetScorer implements H5PScorer {
     }
 
     @Override
-    public ScoreResult score(JsonNode content, JsonNode answers) {
+    public ScoreResult score(JsonNode content, JsonNode answers, boolean revealSolutions) {
         throw new InvalidRequestException("A villámkvíz kérdésenként, munkamenetben pontozódik.");
     }
 
@@ -141,7 +141,7 @@ public class SingleChoiceSetScorer implements H5PScorer {
         }
         int passPercentage = content.path("behaviour").path("passPercentage").asInt(100);
         boolean passed = (100.0 * score / max) >= passPercentage;
-        return new ScoreResult(score, max, passed, feedback);
+        return new ScoreResult(score, max, passed, feedback, null);
     }
 
     private ObjectNode stepFeedback(ObjectNode state, int question, int answer, int total) {

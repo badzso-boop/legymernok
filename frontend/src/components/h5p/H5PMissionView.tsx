@@ -60,7 +60,7 @@ const H5PMissionView: React.FC<H5PMissionViewProps> = ({ missionId, onComplete }
         </Typography>
       )}
       {Player ? (
-        <Player key={missionId} missionId={missionId} content={data.content} meta={data.meta} onSubmit={submit} onComplete={onComplete} />
+        <Player key={missionId} missionId={missionId} content={data.content} meta={data.meta} onSubmit={submit} onComplete={onComplete} alreadyPassed={!!data.lastAttempt?.passed} />
       ) : (
         <Alert severity="warning">{t("h5p.player.unsupportedType", { type: data.mainLibrary })}</Alert>
       )}

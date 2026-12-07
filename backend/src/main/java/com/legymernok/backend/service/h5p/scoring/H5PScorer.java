@@ -18,8 +18,13 @@ public interface H5PScorer {
     /** A lejátszónak kellő, a helyes választ el nem áruló számított adatok (pl. rádió vagy jelölőnégyzet). */
     ObjectNode playerMeta(JsonNode content);
 
-    /** @throws com.legymernok.backend.exception.InvalidRequestException érvénytelen válasz-formátumnál */
-    ScoreResult score(JsonNode content, JsonNode answers);
+    /**
+     * @param revealSolutions mutathatja-e a visszajelzés a ki nem választott helyes válaszokat is (csak
+     *                        végleges kitöltésnél: sikeres, vagy nincs több próbálkozás — különben az
+     *                        újrapróbálással ingyen átmenne)
+     * @throws com.legymernok.backend.exception.InvalidRequestException érvénytelen válasz-formátumnál
+     */
+    ScoreResult score(JsonNode content, JsonNode answers, boolean revealSolutions);
 
     // ── Lépésenkénti (munkamenetes) típusok — pl. a villámkvíz kérdésenként azonnal visszajelez ──
 
@@ -56,7 +61,13 @@ public interface H5PScorer {
         throw new UnsupportedOperationException();
     }
 
-    record ScoreResult(int score, int maxScore, boolean passed, JsonNode feedback) {
+    /** Engedi-e a tartalom az újrapróbálást ({@code behaviour.enableRetry}, alapból igen). */
+    default boolean retryEnabled(JsonNode content) {
+        return content.path("behaviour").path("enableRetry").asBoolean(true);
+    }
+
+    /** @param normalizedAnswers a tárolandó válasz, a pontozó által normalizálva (nem a nyers kliens-JSON) */
+    record ScoreResult(int score, int maxScore, boolean passed, JsonNode feedback, JsonNode normalizedAnswers) {
         public int percentage() {
             return maxScore <= 0 ? 100 : (int) Math.round(100.0 * score / maxScore);
         }

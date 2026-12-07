@@ -57,7 +57,7 @@ public class MultiChoiceScorer implements H5PScorer {
     }
 
     @Override
-    public ScoreResult score(JsonNode content, JsonNode answers) {
+    public ScoreResult score(JsonNode content, JsonNode answers, boolean revealSolutions) {
         JsonNode choices = content.path("answers");
         int count = choices.size();
         Set<Integer> selected = parseSelected(answers, count);
@@ -69,7 +69,8 @@ public class MultiChoiceScorer implements H5PScorer {
         JsonNode behaviour = content.path("behaviour");
         boolean singlePoint = behaviour.path("singlePoint").asBoolean(true);
         int passPercentage = behaviour.path("passPercentage").asInt(100);
-        boolean showSolutions = behaviour.path("enableSolutionsButton").asBoolean(true);
+        boolean solutionsEnabled = behaviour.path("enableSolutionsButton").asBoolean(true);
+        boolean requiresInput = behaviour.path("showSolutionsRequiresInput").asBoolean(true);
 
         int numCorrect = 0;
         for (JsonNode choice : choices) {
@@ -91,6 +92,10 @@ public class MultiChoiceScorer implements H5PScorer {
         }
         int maxScore = (!singleAnswer && !singlePoint) ? calculatedMax : 1;
         boolean passed = (100.0 * score / maxScore) >= passPercentage;
+        // A hivatalos lejátszó válasz nélkül nem mutat megoldást (showSolutionsRequiresInput), és mi csak
+        // végleges kitöltésnél mutatjuk a ki nem választott helyes válaszokat.
+        boolean showSolutions = solutionsEnabled && (revealSolutions || passed)
+                && !(requiresInput && selected.isEmpty() && !blankIsCorrect);
 
         ObjectNode feedback = objectMapper.createObjectNode();
         ArrayNode perAnswer = feedback.putArray("answers");
@@ -110,7 +115,10 @@ public class MultiChoiceScorer implements H5PScorer {
             }
         }
         feedback.put("showSolutions", showSolutions);
-        return new ScoreResult(score, maxScore, passed, feedback);
+        ObjectNode normalized = objectMapper.createObjectNode();
+        ArrayNode normalizedSelected = normalized.putArray("selected");
+        selected.stream().sorted().forEach(normalizedSelected::add);
+        return new ScoreResult(score, maxScore, passed, feedback, normalized);
     }
 
     private static boolean isSingleAnswer(JsonNode content) {

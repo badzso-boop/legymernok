@@ -7,10 +7,11 @@ import TaskCard from "../shared/TaskCard";
 import ChoiceTile, { type ChoiceState } from "../shared/ChoiceTile";
 import ResultBanner from "../shared/ResultBanner";
 import H5PMediaImage from "../shared/H5PMediaImage";
+import { escapeHtml } from "../shared/html";
 import type { H5PAttemptResponse, H5PPlayerProps, TrueFalseContent, TrueFalseFeedback } from "../../../types/h5p";
 
 /** H5P.TrueFalse natív lejátszó (plans/h5p-design/11-true-false.md) a QUIZ dizájnjában. */
-const TrueFalsePlayer: React.FC<H5PPlayerProps<TrueFalseContent>> = ({ missionId, content, onSubmit, onComplete }) => {
+const TrueFalsePlayer: React.FC<H5PPlayerProps<TrueFalseContent>> = ({ missionId, content, onSubmit, onComplete, alreadyPassed }) => {
   const { t } = useTranslation();
   const enableRetry = content.behaviour?.enableRetry !== false;
   const [answer, setAnswer] = useState<boolean | null>(null);
@@ -18,6 +19,9 @@ const TrueFalsePlayer: React.FC<H5PPlayerProps<TrueFalseContent>> = ({ missionId
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const feedback = result?.feedback as TrueFalseFeedback | null | undefined;
+  // A tartalom saját feliratai (l10n), ha a készítő megadta; különben a mi i18n szövegünk.
+  const trueLabel = escapeHtml(content.l10n?.trueText?.trim() || t("h5p.player.true"));
+  const falseLabel = escapeHtml(content.l10n?.falseText?.trim() || t("h5p.player.false"));
 
   const check = async () => {
     if (answer === null) return;
@@ -49,7 +53,7 @@ const TrueFalsePlayer: React.FC<H5PPlayerProps<TrueFalseContent>> = ({ missionId
           {[true, false].map((value) => (
             <ChoiceTile
               key={String(value)}
-              html={value ? t("h5p.player.true") : t("h5p.player.false")}
+              html={value ? trueLabel : falseLabel}
               multi={false}
               state={stateOf(value)}
               disabled={!!result || submitting}
@@ -59,7 +63,7 @@ const TrueFalsePlayer: React.FC<H5PPlayerProps<TrueFalseContent>> = ({ missionId
         </Box>
       </TaskCard>
 
-      {result && <ResultBanner result={result} message={feedback?.message} />}
+      {result && <ResultBanner result={result} message={feedback?.message ? escapeHtml(feedback.message) : undefined} />}
       {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
 
       <MissionPlayerActions>
@@ -69,7 +73,7 @@ const TrueFalsePlayer: React.FC<H5PPlayerProps<TrueFalseContent>> = ({ missionId
         {result && !result.passed && enableRetry && (
           <RetroButton color="red" labelKey="h5p.player.retry" onClick={() => { setAnswer(null); setResult(null); }} data-cy="h5p-retry-btn" />
         )}
-        {result?.passed && onComplete && (
+        {(result?.passed || (alreadyPassed && !result)) && onComplete && (
           <RetroButton color="yellow" labelKey="h5p.player.next" onClick={onComplete} data-cy="h5p-next-btn" />
         )}
       </MissionPlayerActions>

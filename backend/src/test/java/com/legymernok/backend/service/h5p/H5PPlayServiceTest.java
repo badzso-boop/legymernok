@@ -5,12 +5,10 @@ import com.legymernok.backend.dto.h5p.H5PAttemptResponse;
 import com.legymernok.backend.dto.h5p.H5PPlayResponse;
 import com.legymernok.backend.exception.InvalidRequestException;
 import com.legymernok.backend.exception.ResourceNotFoundException;
-import com.legymernok.backend.model.ConnectTable.CadetMission;
 import com.legymernok.backend.model.cadet.Cadet;
 import com.legymernok.backend.model.h5p.H5PAttempt;
 import com.legymernok.backend.model.h5p.H5PContent;
 import com.legymernok.backend.model.mission.Mission;
-import com.legymernok.backend.model.mission.MissionStatus;
 import com.legymernok.backend.model.mission.MissionType;
 import com.legymernok.backend.repository.ConnectTables.CadetMissionRepository;
 import com.legymernok.backend.repository.cadet.CadetRepository;
@@ -105,14 +103,11 @@ class H5PPlayServiceTest {
 
     @Test
     void submit_correctAnswer_marksMissionCompletedAndRecordsStreak() throws Exception {
-        when(cadetMissionRepository.findByCadetIdAndMissionId(cadet.getId(), mission.getId())).thenReturn(Optional.empty());
-
         H5PAttemptResponse result = service.submit(mission.getId(), om.readTree("{\"selected\":[0]}"));
 
         assertThat(result.getPassed()).isTrue();
         assertThat(result.getScore()).isEqualTo(1);
-        verify(cadetMissionRepository).save(argThat((CadetMission cm) ->
-                cm.getStatus() == MissionStatus.COMPLETED && cm.getCompletedAt() != null));
+        verify(cadetMissionRepository).upsertCompleted(cadet.getId(), mission.getId());
         verify(streakService).recordActivity(cadet.getId());
     }
 
@@ -237,5 +232,24 @@ class H5PPlayServiceTest {
     void step_onNonSessionType_isRejected() {
         assertThrows(InvalidRequestException.class,
                 () -> service.step(mission.getId(), om.readTree("{\"question\":0,\"answer\":0}")));
+    }
+
+    @Test
+    void submit_secondAttemptWhenRetryDisabled_isRejected() throws Exception {
+        content.setContentJson("{\"question\":\"Q\",\"answers\":[{\"text\":\"a\",\"correct\":true},{\"text\":\"b\",\"correct\":false}],"
+                + "\"behaviour\":{\"enableRetry\":false}}");
+        when(attemptRepository.existsByCadetIdAndMissionId(cadet.getId(), mission.getId())).thenReturn(true);
+
+        assertThrows(com.legymernok.backend.exception.ResourceConflictException.class,
+                () -> service.submit(mission.getId(), om.readTree("{\"selected\":[0]}")));
+        verify(attemptRepository, never()).save(any());
+    }
+
+    @Test
+    void submit_failedWithRetryAllowed_hidesUnselectedSolutions_andStoresNormalizedAnswers() throws Exception {
+        H5PAttemptResponse result = service.submit(mission.getId(), om.readTree("{\"selected\":[1],\"junk\":true}"));
+
+        assertThat(result.getFeedback().path("showSolutions").asBoolean()).isFalse();
+        verify(attemptRepository).save(argThat((H5PAttempt a) -> a.getAnswers().equals("{\"selected\":[1]}")));
     }
 }

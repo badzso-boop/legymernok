@@ -26,6 +26,11 @@ public class TrueFalseScorer implements H5PScorer {
     public JsonNode sanitizeForPlayer(JsonNode content) {
         ObjectNode copy = content.deepCopy();
         copy.remove("correct");
+        // A visszajelző szövegek gyakran elárulják a választ („Helyes, a víz 100 °C-on forr”).
+        if (copy.get("behaviour") instanceof ObjectNode behaviour) {
+            behaviour.remove("feedbackOnCorrect");
+            behaviour.remove("feedbackOnWrong");
+        }
         return copy;
     }
 
@@ -35,15 +40,17 @@ public class TrueFalseScorer implements H5PScorer {
     }
 
     @Override
-    public ScoreResult score(JsonNode content, JsonNode answers) {
+    public ScoreResult score(JsonNode content, JsonNode answers, boolean revealSolutions) {
         JsonNode answer = answers.path("answer");
         if (!answer.isBoolean()) {
             throw new InvalidRequestException("Érvénytelen válasz.");
         }
-        boolean correctAnswer = "true".equals(content.path("correct").asText("true"));
+        // A hivatalos lejátszó csak a "true" SZÖVEGET tekinti igaznak (params.correct === 'true').
+        JsonNode correctNode = content.path("correct");
+        boolean correctAnswer = correctNode.isMissingNode() || (correctNode.isTextual() && "true".equals(correctNode.asText()));
         boolean isCorrect = answer.asBoolean() == correctAnswer;
         JsonNode behaviour = content.path("behaviour");
-        boolean showSolutions = behaviour.path("enableSolutionsButton").asBoolean(true);
+        boolean showSolutions = behaviour.path("enableSolutionsButton").asBoolean(true) && (revealSolutions || isCorrect);
 
         ObjectNode feedback = objectMapper.createObjectNode().put("correct", isCorrect).put("showSolutions", showSolutions);
         if (showSolutions) {
@@ -53,6 +60,7 @@ public class TrueFalseScorer implements H5PScorer {
         if (!message.isBlank()) {
             feedback.put("message", message);
         }
-        return new ScoreResult(isCorrect ? 1 : 0, 1, isCorrect, feedback);
+        return new ScoreResult(isCorrect ? 1 : 0, 1, isCorrect, feedback,
+                objectMapper.createObjectNode().put("answer", answer.asBoolean()));
     }
 }
