@@ -775,6 +775,37 @@ class MissionServiceTest {
     }
 
     @Test
+    void updateMission_changingTypeFromH5P_shouldThrowInvalidRequest() {
+        setupAuthentication(testUser);
+        mockUserAuthorities("mission:edit", "h5p:edit");
+        Mission mission = Mission.builder()
+                .id(UUID.randomUUID()).owner(testUser).starSystem(testStarSystem)
+                .name("H5P").missionType(MissionType.H5P).build();
+        when(missionRepository.findById(mission.getId())).thenReturn(Optional.of(mission));
+
+        CreateMissionRequest request = new CreateMissionRequest();
+        request.setStarSystemId(testStarSystem.getId());
+        request.setName("H5P");
+        request.setMissionType(MissionType.QUIZ);
+
+        assertThrows(InvalidRequestException.class, () -> missionService.updateMission(mission.getId(), request));
+        verify(missionRepository, never()).save(any());
+    }
+
+    @Test
+    void updateMissionContent_h5pOwnerWithoutH5pEdit_shouldThrowUnauthorized() {
+        setupAuthentication(testUser);
+        mockUserAuthorities("mission:edit");
+        Mission mission = Mission.builder()
+                .id(UUID.randomUUID()).owner(testUser).starSystem(testStarSystem)
+                .missionType(MissionType.H5P).build();
+        when(missionRepository.findById(mission.getId())).thenReturn(Optional.of(mission));
+
+        assertThrows(UnauthorizedAccessException.class, () -> missionService.updateMissionContent(mission.getId(), "x"));
+        verify(missionRepository, never()).save(any());
+    }
+
+    @Test
     void updateMission_h5pOwnerWithoutH5pEdit_shouldThrowUnauthorized() {
         setupAuthentication(testUser);
         mockUserAuthorities("mission:edit");

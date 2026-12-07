@@ -1,11 +1,13 @@
 package com.legymernok.backend.service.h5p;
 
+import com.legymernok.backend.exception.InvalidRequestException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -16,39 +18,63 @@ class H5PStorageServiceTest {
     @TempDir
     Path root;
 
-    @Test
-    void replaceContentFiles_replacesPreviousFilesCompletely() {
-        H5PStorageService storage = new H5PStorageService(root.toString());
-        UUID id = UUID.randomUUID();
-
-        storage.replaceContentFiles(id, Map.of("images/old.png", new byte[]{1}));
-        storage.replaceContentFiles(id, Map.of("images/new.png", new byte[]{2}, "audio/a.mp3", new byte[]{3}));
-
-        assertThat(storage.listContentFiles(id)).containsExactly("audio/a.mp3", "images/new.png");
-        assertThat(storage.readContentFiles(id).get("images/new.png")).containsExactly(2);
+    private static InputStream bytes(int... values) {
+        byte[] data = new byte[values.length];
+        for (int i = 0; i < values.length; i++) data[i] = (byte) values[i];
+        return new ByteArrayInputStream(data);
     }
 
     @Test
-    void replaceContentFiles_pathEscapingContentDir_isRejectedAndLeavesNoTempFiles() throws Exception {
+    void sink_writesFilesThatCanBeListedAndRead() throws Exception {
         H5PStorageService storage = new H5PStorageService(root.toString());
-        UUID id = UUID.randomUUID();
+        UUID key = UUID.randomUUID();
+        H5PPackageService.MediaSink sink = storage.sinkFor(key);
 
-        assertThrows(IllegalArgumentException.class,
-                () -> storage.replaceContentFiles(id, Map.of("../../escape.png", new byte[]{1})));
+        sink.write("images/a.png", bytes(1, 2), 100);
+        sink.write("audio/b.mp3", bytes(3), 100);
+
+        assertThat(storage.listContentFiles(key)).containsExactly("audio/b.mp3", "images/a.png");
+        try (InputStream in = storage.openContentFile(key, "images/a.png")) {
+            assertThat(in.readAllBytes()).containsExactly(1, 2);
+        }
+    }
+
+    @Test
+    void sink_rejectsFileOverLimit() {
+        H5PStorageService storage = new H5PStorageService(root.toString());
+        H5PPackageService.MediaSink sink = storage.sinkFor(UUID.randomUUID());
+
+        assertThrows(InvalidRequestException.class, () -> sink.write("a.png", bytes(1, 2, 3), 2));
+    }
+
+    @Test
+    void sink_rejectsFileVsDirectoryNameClash() {
+        H5PStorageService storage = new H5PStorageService(root.toString());
+        H5PPackageService.MediaSink sink = storage.sinkFor(UUID.randomUUID());
+        sink.write("a.png", bytes(1), 10);
+
+        assertThrows(InvalidRequestException.class, () -> sink.write("a.png/b.png", bytes(1), 10));
+    }
+
+    @Test
+    void sink_rejectsPathEscapingContentDir() {
+        H5PStorageService storage = new H5PStorageService(root.toString());
+        H5PPackageService.MediaSink sink = storage.sinkFor(UUID.randomUUID());
+
+        assertThrows(IllegalArgumentException.class, () -> sink.write("../../escape.png", bytes(1), 10));
         assertThat(Files.exists(root.resolve("escape.png"))).isFalse();
-        assertThat(Files.exists(root.resolve("tmp")) ? Files.list(root.resolve("tmp")).count() : 0).isZero();
     }
 
     @Test
     void deleteContent_removesDirectoryAndIsIdempotent() {
         H5PStorageService storage = new H5PStorageService(root.toString());
-        UUID id = UUID.randomUUID();
-        storage.replaceContentFiles(id, Map.of("a.png", new byte[]{1}));
+        UUID key = UUID.randomUUID();
+        storage.sinkFor(key).write("a.png", bytes(1), 10);
 
-        storage.deleteContent(id);
-        storage.deleteContent(id);
+        storage.deleteContent(key);
+        storage.deleteContent(key);
 
-        assertThat(storage.listContentFiles(id)).isEmpty();
-        assertThat(Files.exists(storage.contentDir(id))).isFalse();
+        assertThat(storage.listContentFiles(key)).isEmpty();
+        assertThat(Files.exists(storage.contentDir(key))).isFalse();
     }
 }

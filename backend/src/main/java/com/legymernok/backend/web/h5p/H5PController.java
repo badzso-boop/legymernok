@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -45,13 +46,14 @@ public class H5PController {
 
     @GetMapping("/export")
     @PreAuthorize("hasAuthority('h5p:export')")
-    public ResponseEntity<byte[]> exportPackage(@PathVariable UUID missionId) {
+    public ResponseEntity<StreamingResponseBody> exportPackage(@PathVariable UUID missionId) {
         H5PContentService.ExportedPackage exported = contentService.exportPackage(missionId);
+        StreamingResponseBody body = out -> exported.writer().writeTo(out);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/zip"))
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename(exported.filename()).build().toString())
-                .body(exported.data());
+                .body(body);
     }
 
     @GetMapping("/content")

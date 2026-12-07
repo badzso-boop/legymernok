@@ -9,6 +9,7 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
+import static com.legymernok.backend.service.h5p.H5PTestPackages.memorySink;
 import static com.legymernok.backend.service.h5p.H5PTestPackages.validMultiChoiceEntries;
 import static com.legymernok.backend.service.h5p.H5PTestPackages.zip;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,8 +20,11 @@ class H5PPackageServiceTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final H5PPackageService service = new H5PPackageService(objectMapper, new H5PNativeTypeRegistry());
 
+    private final Map<String, byte[]> written = new java.util.LinkedHashMap<>();
+
     private H5PPackageService.ParsedPackage parse(Map<String, byte[]> entries) {
-        return service.parse(new ByteArrayInputStream(zip(entries)));
+        written.clear();
+        return service.parse(new ByteArrayInputStream(zip(entries)), memorySink(written));
     }
 
     @Test
@@ -32,7 +36,8 @@ class H5PPackageServiceTest {
         assertThat(parsed.majorVersion()).isEqualTo(1);
         assertThat(parsed.minorVersion()).isEqualTo(16);
         assertThat(objectMapper.readTree(parsed.contentJson()).path("answers")).hasSize(2);
-        assertThat(parsed.mediaFiles()).containsOnlyKeys("images/rocket.png");
+        assertThat(parsed.mediaFiles()).containsExactly("images/rocket.png");
+        assertThat(written).containsOnlyKeys("images/rocket.png");
     }
 
     @Test
@@ -93,7 +98,7 @@ class H5PPackageServiceTest {
     @Test
     void parse_notAZip_isRejected() {
         assertThrows(InvalidRequestException.class,
-                () -> service.parse(new ByteArrayInputStream("not a zip".getBytes(StandardCharsets.UTF_8))));
+                () -> service.parse(new ByteArrayInputStream("not a zip".getBytes(StandardCharsets.UTF_8)), memorySink(written)));
     }
 
     @Test
@@ -105,15 +110,49 @@ class H5PPackageServiceTest {
     }
 
     @Test
-    void build_thenParse_roundTripsContentAndMedia() {
+    void write_thenParse_roundTripsContentAndMedia() throws Exception {
         H5PPackageService.ParsedPackage original = parse(validMultiChoiceEntries());
+        Map<String, byte[]> media = Map.copyOf(written);
 
-        byte[] exported = service.build(original.h5pJson(), original.contentJson(), original.mediaFiles());
-        H5PPackageService.ParsedPackage reparsed = service.parse(new ByteArrayInputStream(exported));
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        service.write(out, original.h5pJson(), original.contentJson(), original.mediaFiles(),
+                path -> new ByteArrayInputStream(media.get(path)));
+        written.clear();
+        H5PPackageService.ParsedPackage reparsed = service.parse(new ByteArrayInputStream(out.toByteArray()), memorySink(written));
 
         assertThat(reparsed.contentJson()).isEqualTo(original.contentJson());
         assertThat(reparsed.h5pJson()).isEqualTo(original.h5pJson());
-        assertThat(reparsed.mediaFiles().get("images/rocket.png")).containsExactly(1, 2, 3);
+        assertThat(written.get("images/rocket.png")).containsExactly(1, 2, 3);
+    }
+
+    @Test
+    void parse_tooManyEntries_isRejected() {
+        Map<String, byte[]> entries = validMultiChoiceEntries();
+        for (int i = 0; i <= H5PPackageService.MAX_ENTRIES; i++) {
+            entries.put("SomeLib-1.0/f" + i + ".js", new byte[0]);
+        }
+        assertThrows(InvalidRequestException.class, () -> parse(entries));
+    }
+
+    @Test
+    void parse_libraryBytesCountTowardTotalLimit() {
+        Map<String, byte[]> entries = validMultiChoiceEntries();
+        entries.put("SomeLib-1.0/big.js", new byte[(int) H5PPackageService.MAX_TOTAL_UNCOMPRESSED + 1]);
+        assertThrows(InvalidRequestException.class, () -> parse(entries));
+    }
+
+    @Test
+    void parse_oversizedMediaEntry_isRejected() {
+        Map<String, byte[]> entries = validMultiChoiceEntries();
+        entries.put("content/big.mp4", new byte[(int) H5PPackageService.MAX_TOTAL_UNCOMPRESSED + 1]);
+        assertThrows(InvalidRequestException.class, () -> parse(entries));
+    }
+
+    @Test
+    void buildH5pJson_hugeVersionNumberInContent_isIgnoredInsteadOfCrashing() throws Exception {
+        String content = "{\"a\":{\"library\":\"H5P.MultiChoice 99999999999.0\"}}";
+        JsonNode h5p = objectMapper.readTree(service.buildH5pJson(null, "t", "H5P.MultiChoice", 1, 16, content));
+        assertThat(h5p.path("preloadedDependencies")).hasSize(1);
     }
 
     @Test

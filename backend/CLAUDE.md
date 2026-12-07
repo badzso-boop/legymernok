@@ -302,8 +302,13 @@ mvn test -Dtest=MissionServiceTest     # Egy osztály
   `h5p:create` joggal hozható létre — a `MissionService` a sima `/api/missions` végpontokon is ellenőrzi a `h5p:*`
   jogokat (`H5PPermissions`), és tiltja a típusváltást H5P-be/H5P-ből.
 - Tartalom: `h5p_contents` (a hivatalos `content.json` + `h5p.json` jsonb-ben), média a `h5p_data` volume-on
-  (`h5p.storage.path`, `<root>/content/<contentId>/`). Import csak a `H5PNativeTypeRegistry` típusait fogadja el;
-  a csomag library-mappáit (futtatható JS) nem csomagoljuk ki.
+  (`h5p.storage.path`, `<root>/content/<storage_key>/`). Import csak a `H5PNativeTypeRegistry` típusait fogadja el;
+  a csomag library-mappáit (futtatható JS) nem csomagoljuk ki. A médiát streamelve írjuk/olvassuk (nem memóriában).
+- **Fájl ↔ DB konzisztencia:** minden import új `storage_key`-be ír; a régi mappa csak sikeres commit után, az új
+  rollbackkor törlődik (`TransactionSynchronization`). Misszió-törléskor is csak commit után törlünk fájlt — ha
+  új H5P-fájlműveletet írsz, ezt a mintát kövesd.
+- **A tartalomban lévő hivatkozások nincsenek validálva** (al-tartalom `library` mezők, média `path`-ok): a
+  lejátszó/szerkesztő ne bízzon bennük (whitelist a regiszter ellen, relatív útvonal a tartalom mappáján belül).
 - `h5p:*` jogok: create, edit, edit_any, delete, delete_any, import, export, view_results, manage_libraries —
   kezdetben csak ROLE_ADMIN. Moderátor: külön, egyedi szerepkörként (a `DataInitializer` minden induláskor
   felülírja a beépített szerepkörök jogait).

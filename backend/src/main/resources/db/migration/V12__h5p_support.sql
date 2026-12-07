@@ -4,7 +4,7 @@
 -- - új mission_type: H5P (a CHECK constraint-et a V5 mintájára bővítjük)
 -- - h5p_contents: egy H5P-misszió tartalma — a hivatalos content.json és h5p.json
 --   (H5P-kompatibilis formátum, D-25); a médiafájlok a h5p_data volume-on vannak,
---   a tartalom id-jével elnevezett mappában
+--   a storage_key nevű mappában
 -- - h5p_missions feature flag, alapértelmezetten KIKAPCSOLVA (H5PFeatureGateFilter)
 -- =============================================================================
 
@@ -22,6 +22,8 @@ CREATE TABLE h5p_contents (
     title          VARCHAR(255) NOT NULL,
     content_json   JSONB NOT NULL,
     h5p_json       JSONB NOT NULL,
+    -- a médiafájlok mappája (<h5p.storage.path>/content/<storage_key>/); minden import újat kap
+    storage_key    UUID NOT NULL,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );

@@ -36,6 +36,22 @@ final class H5PTestPackages {
         return entries;
     }
 
+    /** Memóriába író {@link H5PPackageService.MediaSink} (teszthez). */
+    static H5PPackageService.MediaSink memorySink(Map<String, byte[]> into) {
+        return (path, in, maxBytes) -> {
+            try {
+                byte[] data = in.readNBytes((int) Math.min(Integer.MAX_VALUE - 8, maxBytes + 1));
+                if (data.length > maxBytes) {
+                    throw new com.legymernok.backend.exception.InvalidRequestException("too large");
+                }
+                into.put(path, data);
+                return data.length;
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        };
+    }
+
     static byte[] zip(Map<String, byte[]> entries) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(out)) {

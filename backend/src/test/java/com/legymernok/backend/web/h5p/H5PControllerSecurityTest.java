@@ -15,6 +15,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.UUID;
 
@@ -24,6 +25,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(H5PController.class)
@@ -131,8 +133,11 @@ class H5PControllerSecurityTest {
     @WithMockUser(authorities = {"h5p:export"})
     void export_withH5pExport_returnsAttachment() throws Exception {
         when(contentService.exportPackage(missionId))
-                .thenReturn(new H5PContentService.ExportedPackage("mission-" + missionId + ".h5p", new byte[]{1}));
-        mockMvc.perform(get("/api/h5p/missions/{id}/export", missionId))
+                .thenReturn(new H5PContentService.ExportedPackage("mission-" + missionId + ".h5p", out -> out.write(1)));
+        MvcResult result = mockMvc.perform(get("/api/h5p/missions/{id}/export", missionId))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        mockMvc.perform(asyncDispatch(result))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Disposition",
                         "attachment; filename=\"mission-" + missionId + ".h5p\""));

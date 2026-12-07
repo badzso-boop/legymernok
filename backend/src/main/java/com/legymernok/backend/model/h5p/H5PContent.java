@@ -18,7 +18,7 @@ import java.util.UUID;
 /**
  * Egy H5P-misszió tartalma, a hivatalos H5P formátumban: {@code contentJson} a csomag
  * {@code content/content.json}-ja, {@code h5pJson} a {@code h5p.json} (cím, fő library, függőségek).
- * A médiafájlok a {@code H5PStorageService} által kezelt mappában vannak ({@code id} szerint).
+ * A médiafájlok a {@code H5PStorageService} által kezelt mappában vannak ({@code storageKey} szerint).
  */
 @Data
 @Builder
@@ -59,6 +59,10 @@ public class H5PContent {
     @Column(columnDefinition = "jsonb", nullable = false)
     @ToString.Exclude
     private String h5pJson;
+
+    /** A médiafájlok mappája a {@code H5PStorageService}-ben; minden import új kulcsot kap. */
+    @Column(nullable = false)
+    private UUID storageKey;
 
     @CreationTimestamp
     @Column(updatable = false)

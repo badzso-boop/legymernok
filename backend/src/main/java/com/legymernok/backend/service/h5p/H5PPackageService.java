@@ -11,9 +11,12 @@ import org.springframework.stereotype.Service;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -39,7 +42,7 @@ import java.util.zip.ZipOutputStream;
 public class H5PPackageService {
 
     static final int MAX_ENTRIES = 2_000;
-    static final long MAX_TOTAL_UNCOMPRESSED = 200L * 1024 * 1024;
+    static final long MAX_TOTAL_UNCOMPRESSED = 100L * 1024 * 1024;
     static final long MAX_CONTENT_JSON = 2L * 1024 * 1024;
     static final int MAX_PATH_LENGTH = 255;
 
@@ -54,10 +57,24 @@ public class H5PPackageService {
             "vtt", "webvtt", "txt", "pdf");
 
     private static final Pattern SAFE_PATH = Pattern.compile("[A-Za-z0-9._\\- ()/]+");
-    private static final Pattern LIBRARY_REF = Pattern.compile("^(H5P\\.[A-Za-z0-9_.]+|[A-Za-z0-9_]+\\.[A-Za-z0-9_.]+) (\\d+)\\.(\\d+)$");
+    private static final Pattern LIBRARY_REF = Pattern.compile("^([A-Za-z0-9_]+\\.[A-Za-z0-9_.]+) (\\d{1,4})\\.(\\d{1,4})$");
+    private static final int MAX_ECHOED_NAME = 100;
 
     private final ObjectMapper objectMapper;
     private final H5PNativeTypeRegistry nativeTypeRegistry;
+
+    /** A tartalom-médiafájlok célja beolvasáskor (élesben a {@link H5PStorageService}, tesztben memória). */
+    @FunctionalInterface
+    public interface MediaSink {
+        /** Kiírja a fájlt; legfeljebb {@code maxBytes} bájtot fogad el. @return a kiírt bájtok száma */
+        long write(String relativePath, InputStream in, long maxBytes);
+    }
+
+    /** Export közben a médiafájlok forrása. */
+    @FunctionalInterface
+    public interface MediaSource {
+        InputStream open(String relativePath) throws IOException;
+    }
 
     public record ParsedPackage(
             String title,
@@ -66,12 +83,16 @@ public class H5PPackageService {
             int minorVersion,
             String h5pJson,
             String contentJson,
-            Map<String, byte[]> mediaFiles) {}
+            List<String> mediaFiles) {}
 
-    public ParsedPackage parse(InputStream input) {
+    /**
+     * Beolvassa a csomagot; a médiafájlokat közvetlenül a {@code mediaSink}-be streameli (nem tartja
+     * memóriában). Hiba esetén a sink-be már kiírt fájlok eltakarítása a hívó dolga.
+     */
+    public ParsedPackage parse(InputStream input, MediaSink mediaSink) {
         byte[] h5pJsonBytes = null;
         byte[] contentJsonBytes = null;
-        Map<String, byte[]> media = new LinkedHashMap<>();
+        Set<String> media = new LinkedHashSet<>();
         long total = 0;
         int entries = 0;
 
@@ -93,9 +114,10 @@ public class H5PPackageService {
                     total += contentJsonBytes.length;
                 } else if (name.startsWith("content/")) {
                     String relative = validateMediaPath(name.substring("content/".length()));
-                    byte[] data = readLimited(zip, MAX_TOTAL_UNCOMPRESSED - total);
-                    total += data.length;
-                    media.put(relative, data);
+                    if (!media.add(relative)) {
+                        throw new InvalidRequestException("Ütköző fájlnevek a H5P-csomagban.");
+                    }
+                    total += mediaSink.write(relative, zip, MAX_TOTAL_UNCOMPRESSED - total);
                 } else {
                     // Library-mappa vagy egyéb gyökérfájl: nem csomagoljuk ki, de a méretbe beleszámít.
                     total += skipLimited(zip, MAX_TOTAL_UNCOMPRESSED - total);
@@ -104,7 +126,8 @@ public class H5PPackageService {
                     throw new InvalidRequestException("A H5P-csomag kicsomagolt mérete túl nagy.");
                 }
             }
-        } catch (IOException e) {
+        } catch (IOException | IllegalArgumentException e) {
+            // IllegalArgumentException: a ZipInputStream így jelzi a hibás (nem UTF-8) bejegyzésnevet
             throw new InvalidRequestException("A feltöltött fájl nem érvényes H5P-csomag.");
         }
 
@@ -137,27 +160,32 @@ public class H5PPackageService {
         int minor = mainDependency.path("minorVersion").asInt();
 
         if (!nativeTypeRegistry.isSupported(mainLibrary, major)) {
-            throw new InvalidRequestException("Ez a H5P-típus még nem támogatott: " + mainLibrary + " " + major + "." + minor);
+            throw new InvalidRequestException("Ez a H5P-típus még nem támogatott: "
+                    + truncate(mainLibrary, MAX_ECHOED_NAME) + " " + major + "." + minor);
         }
 
         return new ParsedPackage(
                 truncate(title, 255), mainLibrary, major, minor,
-                writeJson(h5p), writeJson(content), media);
+                writeJson(h5p), writeJson(content), List.copyOf(media));
     }
 
-    /** Összeállítja a {@code .h5p} zipet (library-k nélkül: a célrendszerben telepítve kell lenniük). */
-    public byte[] build(String h5pJson, String contentJson, Map<String, byte[]> mediaFiles) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (ZipOutputStream zip = new ZipOutputStream(out)) {
-            putEntry(zip, "h5p.json", h5pJson.getBytes(StandardCharsets.UTF_8));
-            putEntry(zip, "content/content.json", contentJson.getBytes(StandardCharsets.UTF_8));
-            for (Map.Entry<String, byte[]> file : mediaFiles.entrySet()) {
-                putEntry(zip, "content/" + file.getKey(), file.getValue());
+    /**
+     * A {@code .h5p} zipet közvetlenül az {@code out}-ba írja (library-k nélkül: a célrendszerben
+     * telepítve kell lenniük). Az {@code out}-ot nem zárja le.
+     */
+    public void write(OutputStream out, String h5pJson, String contentJson,
+                      List<String> mediaFiles, MediaSource mediaSource) throws IOException {
+        ZipOutputStream zip = new ZipOutputStream(out);
+        putEntry(zip, "h5p.json", h5pJson.getBytes(StandardCharsets.UTF_8));
+        putEntry(zip, "content/content.json", contentJson.getBytes(StandardCharsets.UTF_8));
+        for (String path : mediaFiles) {
+            zip.putNextEntry(new ZipEntry("content/" + path));
+            try (InputStream in = mediaSource.open(path)) {
+                in.transferTo(zip);
             }
-        } catch (IOException e) {
-            throw new UncheckedIOException("Failed to build H5P package", e);
+            zip.closeEntry();
         }
-        return out.toByteArray();
+        zip.finish();
     }
 
     /**
