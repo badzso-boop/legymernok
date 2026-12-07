@@ -122,6 +122,9 @@ services:
       GITHUB_REPO_NAME: ${GITHUB_REPO_NAME:-legymernok}
     ports:
       - "8090:8080"
+    volumes:
+      # H5P-missziók médiafájljai (H5PStorageService, h5p.storage.path) — mentésbe felvenni!
+      - h5p_data:/data/h5p
     # Nincs explicit depends_on a `postgres` service-re — lásd a `gitea`
     # service-nél lévő megjegyzést ugyanerről (profil mögé került, Spring
     # Boot saját maga retry-el kapcsolódáskor).
@@ -230,6 +233,7 @@ volumes:
   gitea_data:
   gitea_runner_data:
   ollama_data:
+  h5p_data:
 
 networks:
   legymernok-net:
