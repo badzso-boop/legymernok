@@ -88,8 +88,6 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage());
     }
 
-    // Olvashatatlan JSON vagy ismeretlen enum-érték (pl. audience: "FOO") — enélkül a generikus
-    // Exception-ág 500-at adna. A Jackson-üzenet belső osztályneveket tartalmaz, ezért fix szöveg.
     // .h5p feltöltés (spring.servlet.multipart.max-file-size) — enélkül a generikus ág 500-at adna.
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Object> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex) {
@@ -97,6 +95,8 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.PAYLOAD_TOO_LARGE, "Payload Too Large", "A feltöltött fájl túl nagy.");
     }
 
+    // Olvashatatlan JSON vagy ismeretlen enum-érték (pl. audience: "FOO") — enélkül a generikus
+    // Exception-ág 500-at adna. A Jackson-üzenet belső osztályneveket tartalmaz, ezért fix szöveg.
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Object> handleHttpMessageNotReadableException(HttpMessageNotReadableException ex) {
         log.warn("Unreadable request body: {}", ex.getMessage());
