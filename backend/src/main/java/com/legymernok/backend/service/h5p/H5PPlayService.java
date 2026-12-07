@@ -2,6 +2,7 @@ package com.legymernok.backend.service.h5p;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.legymernok.backend.dto.h5p.H5PAttemptResponse;
 import com.legymernok.backend.dto.h5p.H5PPlayResponse;
 import com.legymernok.backend.exception.InvalidRequestException;
@@ -10,6 +11,7 @@ import com.legymernok.backend.model.ConnectTable.CadetMission;
 import com.legymernok.backend.model.cadet.Cadet;
 import com.legymernok.backend.model.h5p.H5PAttempt;
 import com.legymernok.backend.model.h5p.H5PContent;
+import com.legymernok.backend.model.h5p.H5PSession;
 import com.legymernok.backend.model.mission.Mission;
 import com.legymernok.backend.model.mission.MissionStatus;
 import com.legymernok.backend.model.mission.MissionType;
@@ -17,6 +19,7 @@ import com.legymernok.backend.repository.ConnectTables.CadetMissionRepository;
 import com.legymernok.backend.repository.cadet.CadetRepository;
 import com.legymernok.backend.repository.h5p.H5PAttemptRepository;
 import com.legymernok.backend.repository.h5p.H5PContentRepository;
+import com.legymernok.backend.repository.h5p.H5PSessionRepository;
 import com.legymernok.backend.repository.mission.MissionRepository;
 import com.legymernok.backend.service.h5p.scoring.H5PScorer;
 import com.legymernok.backend.service.h5p.scoring.H5PScorerRegistry;
@@ -47,6 +50,7 @@ public class H5PPlayService {
 
     private final H5PContentRepository contentRepository;
     private final H5PAttemptRepository attemptRepository;
+    private final H5PSessionRepository sessionRepository;
     private final MissionRepository missionRepository;
     private final CadetRepository cadetRepository;
     private final CadetMissionRepository cadetMissionRepository;
@@ -57,18 +61,36 @@ public class H5PPlayService {
 
     public record MediaFile(InputStream stream, String contentType) {}
 
-    @Transactional(readOnly = true)
+    /** Nem readOnly: lépésenkénti típusnál itt jön létre (vagy folytatódik) a munkamenet. */
+    @Transactional
     public H5PPlayResponse getPlay(UUID missionId) {
         Cadet cadet = getCurrentAuthenticatedUser();
         H5PContent content = loadContent(missionId);
         H5PScorer scorer = scorerFor(content);
         JsonNode contentJson = readJson(content.getContentJson());
 
+        JsonNode playerContent;
+        JsonNode sessionView = null;
+        if (scorer.usesSession()) {
+            H5PSession session = sessionRepository.findByCadetIdAndMissionId(cadet.getId(), missionId)
+                    .orElseGet(() -> sessionRepository.save(H5PSession.builder()
+                            .cadet(cadet)
+                            .mission(content.getMission())
+                            .state(writeJson(scorer.newSessionState(contentJson)))
+                            .build()));
+            ObjectNode state = readState(session);
+            playerContent = scorer.sanitizeForPlayer(contentJson, state);
+            sessionView = scorer.sessionView(contentJson, state);
+        } else {
+            playerContent = scorer.sanitizeForPlayer(contentJson);
+        }
+
         return H5PPlayResponse.builder()
                 .missionId(missionId)
                 .title(content.getTitle())
                 .mainLibrary(content.getMainLibrary())
-                .content(scorer.sanitizeForPlayer(contentJson))
+                .content(playerContent)
+                .session(sessionView)
                 .meta(scorer.playerMeta(contentJson))
                 .lastAttempt(attemptRepository.findFirstByCadetIdAndMissionIdOrderBySubmittedAtDesc(cadet.getId(), missionId)
                         .map(attempt -> toResponse(attempt, null))
@@ -76,15 +98,49 @@ public class H5PPlayService {
                 .build();
     }
 
+    /** Lépésenkénti típus egy lépése (pl. villámkvíz: egy kérdés megválaszolása); a választ zárolja. */
+    @Transactional
+    public JsonNode step(UUID missionId, JsonNode step) {
+        Cadet cadet = getCurrentAuthenticatedUser();
+        H5PContent content = loadContent(missionId);
+        H5PScorer scorer = scorerFor(content);
+        if (!scorer.usesSession()) {
+            throw new InvalidRequestException("Ennél a feladattípusnál nincs lépésenkénti kiértékelés.");
+        }
+        if (writeJson(step).length() > MAX_ANSWERS_JSON) {
+            throw new InvalidRequestException("A beküldött válasz túl nagy.");
+        }
+        H5PSession session = sessionRepository.findForUpdate(cadet.getId(), missionId)
+                .orElseThrow(() -> new InvalidRequestException("Előbb nyisd meg a feladatot."));
+        ObjectNode state = readState(session);
+        ObjectNode feedback = scorer.checkStep(readJson(content.getContentJson()), state, step);
+        session.setState(writeJson(state));
+        sessionRepository.save(session);
+        return feedback;
+    }
+
     @Transactional
     public H5PAttemptResponse submit(UUID missionId, JsonNode answers) {
         Cadet cadet = getCurrentAuthenticatedUser();
         H5PContent content = loadContent(missionId);
-        String answersJson = writeJson(answers);
-        if (answersJson.length() > MAX_ANSWERS_JSON) {
-            throw new InvalidRequestException("A beküldött válasz túl nagy.");
+        H5PScorer scorer = scorerFor(content);
+        JsonNode contentJson = readJson(content.getContentJson());
+        String answersJson;
+        H5PScorer.ScoreResult result;
+        if (scorer.usesSession()) {
+            // A pontszám a szerveren zárolt lépésekből jön, a kliens által küldött adat nem számít.
+            H5PSession session = sessionRepository.findForUpdate(cadet.getId(), missionId)
+                    .orElseThrow(() -> new InvalidRequestException("Előbb nyisd meg a feladatot."));
+            result = scorer.scoreSession(contentJson, readState(session));
+            answersJson = session.getState();
+            sessionRepository.delete(session);
+        } else {
+            answersJson = writeJson(answers);
+            if (answersJson.length() > MAX_ANSWERS_JSON) {
+                throw new InvalidRequestException("A beküldött válasz túl nagy.");
+            }
+            result = scorer.score(contentJson, answers);
         }
-        H5PScorer.ScoreResult result = scorerFor(content).score(readJson(content.getContentJson()), answers);
 
         Mission mission = content.getMission();
         H5PAttempt attempt = attemptRepository.save(H5PAttempt.builder()
@@ -132,6 +188,14 @@ public class H5PPlayService {
             cadetMission.setCompletedAt(Instant.now());
             cadetMissionRepository.save(cadetMission);
         }
+    }
+
+    private ObjectNode readState(H5PSession session) {
+        JsonNode node = readJson(session.getState());
+        if (!(node instanceof ObjectNode state)) {
+            throw new IllegalStateException("Corrupt H5P session state");
+        }
+        return state;
     }
 
     private H5PContent loadContent(UUID missionId) {

@@ -21,4 +21,6 @@ public class H5PPlayResponse {
     /** Típusfüggő számított adatok (pl. MultiChoice: singleAnswer). */
     private JsonNode meta;
     private H5PAttemptResponse lastAttempt;
+    /** Lépésenkénti típusoknál a munkamenet állása (folytatáshoz), egyébként null. */
+    private JsonNode session;
 }

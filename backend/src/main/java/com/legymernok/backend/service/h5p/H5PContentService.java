@@ -12,6 +12,7 @@ import com.legymernok.backend.model.mission.Mission;
 import com.legymernok.backend.model.mission.MissionType;
 import com.legymernok.backend.repository.cadet.CadetRepository;
 import com.legymernok.backend.repository.h5p.H5PContentRepository;
+import com.legymernok.backend.repository.h5p.H5PSessionRepository;
 import com.legymernok.backend.repository.mission.MissionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -53,6 +54,7 @@ public class H5PContentService {
     private final H5PNativeTypeRegistry nativeTypeRegistry;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
+    private final H5PSessionRepository sessionRepository;
 
     /** Streamelt export: a hívó a {@code writer}-rel írja a zipet a válaszba. */
     public record ExportedPackage(String filename, ExportWriter writer) {}
@@ -96,6 +98,8 @@ public class H5PContentService {
                 content.setH5pJson(parsed.h5pJson());
                 content.setStorageKey(newStorageKey);
                 H5PContent saved = contentRepository.saveAndFlush(content);
+                // A félbehagyott lépésenkénti kitöltések a régi tartalomhoz tartoznak.
+                sessionRepository.deleteAllByMissionId(missionId);
 
                 afterCompletion(committed -> {
                     if (!committed) {
@@ -173,6 +177,7 @@ public class H5PContentService {
         content.setTitle(title);
         content.setContentJson(contentJson);
         H5PContent saved = contentRepository.saveAndFlush(content);
+        sessionRepository.deleteAllByMissionId(missionId);
         log.info("H5P content saved for mission {} by '{}' ({})", missionId, currentUser.getUsername(), request.getMainLibrary());
         return toResponse(saved);
     }

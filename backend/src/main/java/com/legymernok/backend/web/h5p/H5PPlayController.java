@@ -3,6 +3,8 @@ package com.legymernok.backend.web.h5p;
 import com.legymernok.backend.dto.h5p.H5PAttemptResponse;
 import com.legymernok.backend.dto.h5p.H5PPlayResponse;
 import com.legymernok.backend.dto.h5p.SubmitH5PAttemptRequest;
+import com.legymernok.backend.dto.h5p.H5PStepRequest;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.legymernok.backend.service.h5p.H5PPlayService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +36,12 @@ public class H5PPlayController {
     public ResponseEntity<H5PAttemptResponse> submit(@PathVariable UUID missionId,
                                                      @Valid @RequestBody SubmitH5PAttemptRequest request) {
         return ResponseEntity.ok(playService.submit(missionId, request.getAnswers()));
+    }
+
+    @PostMapping("/steps")
+    @PreAuthorize("hasAuthority('mission:start')")
+    public ResponseEntity<JsonNode> step(@PathVariable UUID missionId, @Valid @RequestBody H5PStepRequest request) {
+        return ResponseEntity.ok(playService.step(missionId, request.getStep()));
     }
 
     /**

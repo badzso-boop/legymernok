@@ -54,6 +54,7 @@ class H5PContentServiceTest {
     @Mock private H5PContentRepository contentRepository;
     @Mock private MissionRepository missionRepository;
     @Mock private CadetRepository cadetRepository;
+    @Mock private com.legymernok.backend.repository.h5p.H5PSessionRepository sessionRepository;
     @TempDir Path storageRoot;
 
     private H5PStorageService storageService;
@@ -87,7 +88,7 @@ class H5PContentServiceTest {
         storageService = new H5PStorageService(storageRoot.toString());
         service = new H5PContentService(contentRepository, missionRepository, cadetRepository,
                 new H5PPackageService(objectMapper, registry), storageService, registry, objectMapper,
-                new TransactionTemplate(txManager));
+                new TransactionTemplate(txManager), sessionRepository);
 
         owner = cadet("owner");
         other = cadet("other");

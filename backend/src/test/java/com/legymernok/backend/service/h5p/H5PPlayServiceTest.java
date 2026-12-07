@@ -50,6 +50,7 @@ class H5PPlayServiceTest {
 
     @Mock private H5PContentRepository contentRepository;
     @Mock private H5PAttemptRepository attemptRepository;
+    @Mock private com.legymernok.backend.repository.h5p.H5PSessionRepository sessionRepository;
     @Mock private MissionRepository missionRepository;
     @Mock private CadetRepository cadetRepository;
     @Mock private CadetMissionRepository cadetMissionRepository;
@@ -66,8 +67,9 @@ class H5PPlayServiceTest {
     @BeforeEach
     void setUp() {
         storage = new H5PStorageService(storageRoot.toString());
-        H5PScorerRegistry registry = new H5PScorerRegistry(List.of(new MultiChoiceScorer(om), new TrueFalseScorer(om)));
-        service = new H5PPlayService(contentRepository, attemptRepository, missionRepository, cadetRepository,
+        H5PScorerRegistry registry = new H5PScorerRegistry(List.of(new MultiChoiceScorer(om), new TrueFalseScorer(om),
+                new com.legymernok.backend.service.h5p.scoring.SingleChoiceSetScorer(om)));
+        service = new H5PPlayService(contentRepository, attemptRepository, sessionRepository, missionRepository, cadetRepository,
                 cadetMissionRepository, registry, storage, streakService, om);
 
         cadet = new Cadet();
@@ -156,5 +158,84 @@ class H5PPlayServiceTest {
         assertThrows(InvalidRequestException.class, () -> service.openMedia(mission.getId(), "../secret.png"));
         assertThrows(InvalidRequestException.class, () -> service.openMedia(mission.getId(), "x.html"));
         assertThrows(ResourceNotFoundException.class, () -> service.openMedia(mission.getId(), "missing.png"));
+    }
+
+    // ── Villámkvíz (munkamenetes) ──
+
+    private static final String SCS_CONTENT = """
+            {"choices":[{"question":"Q1","answers":["A1-jó","A1-rossz","A1-rossz2"]},
+                        {"question":"Q2","answers":["A2-jó","A2-rossz"]}],
+             "behaviour":{"passPercentage":50}}
+            """;
+
+    private com.legymernok.backend.model.h5p.H5PSession scsSession;
+
+    private void useSingleChoiceSet() {
+        content.setMainLibrary("H5P.SingleChoiceSet");
+        content.setContentJson(SCS_CONTENT);
+        lenient().when(sessionRepository.findByCadetIdAndMissionId(cadet.getId(), mission.getId()))
+                .thenAnswer(i -> Optional.ofNullable(scsSession));
+        lenient().when(sessionRepository.findForUpdate(cadet.getId(), mission.getId()))
+                .thenAnswer(i -> Optional.ofNullable(scsSession));
+        lenient().when(sessionRepository.save(any())).thenAnswer(i -> {
+            scsSession = i.getArgument(0);
+            return scsSession;
+        });
+    }
+
+    private int correctDisplayIndex(H5PPlayResponse play, int question, String correctText) {
+        com.fasterxml.jackson.databind.JsonNode answers = play.getContent().path("choices").get(question).path("answers");
+        for (int i = 0; i < answers.size(); i++) if (answers.get(i).asText().equals(correctText)) return i;
+        throw new AssertionError();
+    }
+
+    @Test
+    void singleChoiceSet_playCreatesSessionAndStepsAreLockedAndScoredOnServer() throws Exception {
+        useSingleChoiceSet();
+        H5PPlayResponse play = service.getPlay(mission.getId());
+        assertThat(scsSession).isNotNull();
+        assertThat(play.getSession().path("nextQuestion").asInt()).isZero();
+
+        int correct0 = correctDisplayIndex(play, 0, "A1-jó");
+        com.fasterxml.jackson.databind.JsonNode step0 = service.step(mission.getId(), om.readTree("{\"question\":0,\"answer\":" + correct0 + "}"));
+        assertThat(step0.path("correct").asBoolean()).isTrue();
+
+        // ugyanarra a kérdésre másodszor nem lehet válaszolni
+        assertThrows(InvalidRequestException.class,
+                () -> service.step(mission.getId(), om.readTree("{\"question\":0,\"answer\":0}")));
+
+        int wrong1 = 1 - correctDisplayIndex(play, 1, "A2-jó");
+        com.fasterxml.jackson.databind.JsonNode step1 = service.step(mission.getId(), om.readTree("{\"question\":1,\"answer\":" + wrong1 + "}"));
+        assertThat(step1.path("correct").asBoolean()).isFalse();
+        assertThat(step1.path("correctAnswer").asInt()).isEqualTo(1 - wrong1);
+        assertThat(step1.path("done").asBoolean()).isTrue();
+
+        // a beküldött "answers" nem számít, a zárolt lépések igen
+        H5PAttemptResponse result = service.submit(mission.getId(), om.readTree("{\"cheat\":true}"));
+        assertThat(result.getScore()).isEqualTo(1);
+        assertThat(result.getMaxScore()).isEqualTo(2);
+        assertThat(result.getPassed()).isTrue();
+        verify(sessionRepository).delete(any());
+    }
+
+    @Test
+    void singleChoiceSet_submitBeforeAllAnswered_isRejected() throws Exception {
+        useSingleChoiceSet();
+        service.getPlay(mission.getId());
+        assertThrows(InvalidRequestException.class, () -> service.submit(mission.getId(), om.readTree("{}")));
+        verify(attemptRepository, never()).save(any());
+    }
+
+    @Test
+    void singleChoiceSet_stepWithoutSession_isRejected() {
+        useSingleChoiceSet();
+        assertThrows(InvalidRequestException.class,
+                () -> service.step(mission.getId(), om.readTree("{\"question\":0,\"answer\":0}")));
+    }
+
+    @Test
+    void step_onNonSessionType_isRejected() {
+        assertThrows(InvalidRequestException.class,
+                () -> service.step(mission.getId(), om.readTree("{\"question\":0,\"answer\":0}")));
     }
 }
