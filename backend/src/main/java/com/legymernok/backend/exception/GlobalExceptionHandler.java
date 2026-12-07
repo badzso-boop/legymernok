@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -89,6 +90,13 @@ public class GlobalExceptionHandler {
 
     // Olvashatatlan JSON vagy ismeretlen enum-érték (pl. audience: "FOO") — enélkül a generikus
     // Exception-ág 500-at adna. A Jackson-üzenet belső osztályneveket tartalmaz, ezért fix szöveg.
+    // .h5p feltöltés (spring.servlet.multipart.max-file-size) — enélkül a generikus ág 500-at adna.
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Object> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex) {
+        log.warn("Upload too large: {}", ex.getMessage());
+        return buildResponse(HttpStatus.PAYLOAD_TOO_LARGE, "Payload Too Large", "A feltöltött fájl túl nagy.");
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Object> handleHttpMessageNotReadableException(HttpMessageNotReadableException ex) {
         log.warn("Unreadable request body: {}", ex.getMessage());
