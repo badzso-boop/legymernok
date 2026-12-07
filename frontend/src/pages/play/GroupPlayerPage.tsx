@@ -7,6 +7,7 @@ import { missionGroupApi, groupProgressApi } from "../../api/client";
 import type { GroupProgressResponse } from "../../types/group";
 import type { MissionResult } from "../../types/quiz";
 import ContentMissionView from "../../components/play/ContentMissionView";
+import H5PMissionView from "../../components/h5p/H5PMissionView";
 import FillInBlankView from "../../components/play/FillInBlankView";
 import QuizPlayerComponent from "../../components/forge/quiz/QuizPlayerComponent";
 import RetroButton from "../../components/RetroButton";
@@ -171,6 +172,14 @@ const GroupPlayerPage: React.FC = () => {
       case "FILL_IN_BLANK":
         return (
           <FillInBlankView
+            missionId={currentMission.id}
+            onComplete={isReviewing ? handleNextReview : handleCompleteStep}
+          />
+        );
+      case "H5P":
+        return (
+          <H5PMissionView
+            key={currentMission.id}
             missionId={currentMission.id}
             onComplete={isReviewing ? handleNextReview : handleCompleteStep}
           />

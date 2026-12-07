@@ -16,6 +16,8 @@ export function getMissionPlayPath(mission: MissionResponse): string | null {
       return `/play/quiz/${mission.id}`;
     case "CODING":
       return `/play/coding/${mission.id}`;
+    case "H5P":
+      return `/play/h5p/${mission.id}`;
     default:
       return null;
   }
