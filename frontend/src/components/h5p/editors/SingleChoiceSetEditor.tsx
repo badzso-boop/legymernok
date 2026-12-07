@@ -81,7 +81,7 @@ const SingleChoiceSetEditor: React.FC<Props> = ({ value, onChange }) => {
             onHtmlChange={(question) => updateChoice(qIndex, { question })}
             sx={{ ...retroFieldSx, mb: 2 }}
           />
-          {choice.answers.map((answer, aIndex) => (
+          {(choice.answers ?? []).map((answer, aIndex) => (
             <Box
               key={aIndex}
               sx={{

@@ -76,4 +76,20 @@ describe("SingleChoiceSetPlayer", () => {
     );
     expect(screen.getByText("Q2")).toBeInTheDocument();
   });
+
+  it("restarts when the server rejects a stale session with 400", async () => {
+    const onRestart = vi.fn();
+    const onStep = vi.fn().mockRejectedValue({ response: { status: 400 } });
+    render(<SingleChoiceSetPlayer missionId="m" content={content(false)} meta={{}} onStep={onStep} onSubmit={vi.fn()} onRestart={onRestart} />);
+    fireEvent.click(tile("A1"));
+    await waitFor(() => expect(onRestart).toHaveBeenCalled());
+  });
+
+  it("is read-only when the attempt is locked", () => {
+    const onStep = vi.fn();
+    render(<SingleChoiceSetPlayer missionId="m" content={content(false)} meta={{}} session={{ locked: true }} onStep={onStep} onSubmit={vi.fn()} />);
+    fireEvent.click(tile("A1"));
+    expect(onStep).not.toHaveBeenCalled();
+    expect(screen.getByText("h5p.player.locked")).toBeInTheDocument();
+  });
 });

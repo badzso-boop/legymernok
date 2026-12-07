@@ -28,6 +28,13 @@ const SingleChoiceSetPlayer: React.FC<H5PPlayerProps<SingleChoiceSetContent>> = 
   const behaviour = content.behaviour ?? {};
   const autoContinue = behaviour.autoContinue !== false;
   const enableRetry = behaviour.enableRetry !== false;
+  // Előnézet (nincs mission:start) vagy lezárt (egy próbálkozás, már beküldve): csak megtekinthető.
+  const readOnly = session?.preview === true || session?.locked === true;
+  // Importból érkező értékek: 0–10 mp közé szorítva.
+  const delayFor = (correct: boolean) => {
+    const raw = Number(correct ? behaviour.timeoutCorrect ?? 2000 : behaviour.timeoutWrong ?? 3000);
+    return Number.isFinite(raw) ? Math.min(Math.max(raw, 0), 10_000) : 2000;
+  };
 
   // A már megválaszolt lépések (folytatáskor a szerver munkamenetéből).
   const initialAnswered = useMemo(() => {
@@ -44,9 +51,16 @@ const SingleChoiceSetPlayer: React.FC<H5PPlayerProps<SingleChoiceSetContent>> = 
   const [result, setResult] = useState<H5PAttemptResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Egy folyamatban lévő kérés válasza unmount után már ne indítson időzítőt (különben egy másik
+  // misszióra lépés után is beküldené a régit).
+  const mounted = useRef(true);
 
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (timer.current) clearTimeout(timer.current);
+    };
   }, []);
 
   const allAnswered = choices.length > 0 && choices.every((_, i) => answered[i]);
@@ -70,20 +84,24 @@ const SingleChoiceSetPlayer: React.FC<H5PPlayerProps<SingleChoiceSetContent>> = 
   };
 
   const answer = async (displayIndex: number) => {
-    if (busy || answered[current] || !onStep) return;
+    if (busy || readOnly || answered[current] || !onStep) return;
     setBusy(true);
     setError(null);
     try {
       const feedback = (await onStep({ question: current, answer: displayIndex })) as unknown as SingleChoiceStepFeedback;
+      if (!mounted.current) return;
       setAnswered((prev) => ({ ...prev, [current]: feedback }));
       if (autoContinue) {
-        const delay = feedback.correct ? (behaviour.timeoutCorrect ?? 2000) : (behaviour.timeoutWrong ?? 3000);
-        timer.current = setTimeout(goNext, delay);
+        timer.current = setTimeout(goNext, delayFor(feedback.correct));
       }
-    } catch {
-      setError(t("h5p.player.submitError"));
+    } catch (err) {
+      if (!mounted.current) return;
+      // 400: a munkamenet elévült (közben módosult a feladat, vagy másik fülön haladt) → újrakezdés.
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 400 && onRestart) onRestart();
+      else setError(t("h5p.player.submitError"));
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   };
 
@@ -128,7 +146,7 @@ const SingleChoiceSetPlayer: React.FC<H5PPlayerProps<SingleChoiceSetContent>> = 
                 html={text}
                 multi={false}
                 state={stateOf(index)}
-                disabled={busy || !!answered[current]}
+                disabled={busy || readOnly || !!answered[current]}
                 onToggle={() => answer(index)}
               />
             ))}
@@ -137,10 +155,13 @@ const SingleChoiceSetPlayer: React.FC<H5PPlayerProps<SingleChoiceSetContent>> = 
       )}
 
       {result && <ResultBanner result={result} />}
+      {!result && session?.locked === true && (
+        <Alert severity="info" sx={{ mt: 2 }}>{t("h5p.player.locked")}</Alert>
+      )}
       {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
 
       <MissionPlayerActions>
-        {!result && answered[current] && (!autoContinue || allAnswered) && (
+        {!result && !readOnly && answered[current] && (!autoContinue || allAnswered) && (
           <RetroButton
             color={current < choices.length - 1 ? "yellow" : "green"}
             labelKey={current < choices.length - 1 ? "h5p.player.next" : "h5p.player.finish"}
@@ -149,7 +170,7 @@ const SingleChoiceSetPlayer: React.FC<H5PPlayerProps<SingleChoiceSetContent>> = 
             data-cy="h5p-scs-next-btn"
           />
         )}
-        {result && !result.passed && enableRetry && onRestart && (
+        {result && enableRetry && onRestart && (
           <RetroButton color="red" labelKey="h5p.player.retry" onClick={onRestart} data-cy="h5p-retry-btn" />
         )}
         {(result?.passed || (alreadyPassed && !result)) && onComplete && (

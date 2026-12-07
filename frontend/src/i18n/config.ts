@@ -356,6 +356,7 @@ const resources = {
           loadError: "Could not load the task.",
           unsupportedType: "This task type ({{type}}) cannot be played yet.",
           alreadyCompleted: "ALREADY COMPLETED",
+          locked: "This task allows a single attempt, which you have already used.",
         },
         editor: {
           chooseType: "CHOOSE A TASK TYPE",
@@ -991,6 +992,7 @@ const resources = {
           loadError: "Nem sikerült betölteni a feladatot.",
           unsupportedType: "Ez a feladattípus ({{type}}) még nem játszható le.",
           alreadyCompleted: "MÁR TELJESÍTETTED",
+          locked: "Ennél a feladatnál egy próbálkozás van, ezt már felhasználtad.",
         },
         editor: {
           chooseType: "VÁLASSZ FELADATTÍPUST",
