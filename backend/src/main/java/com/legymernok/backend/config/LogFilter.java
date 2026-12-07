@@ -22,12 +22,14 @@ public class LogFilter extends OncePerRequestFilter {
 
         // Cache-eljük a request/response body-t, hogy ki tudjuk olvasni (különben a stream bezáródna)
         ContentCachingRequestWrapper requestWrapper = new ContentCachingRequestWrapper(request, 10);
-        ContentCachingResponseWrapper responseWrapper = new ContentCachingResponseWrapper(response);
+        // A streamelt fájl-letöltéseket (H5P export) nem puffereljük a memóriába — a body-t úgysem logoljuk.
+        boolean streamedDownload = isStreamedDownload(request);
+        ContentCachingResponseWrapper responseWrapper = streamedDownload ? null : new ContentCachingResponseWrapper(response);
 
         long startTime = System.currentTimeMillis();
 
         try {
-            filterChain.doFilter(requestWrapper, responseWrapper);
+            filterChain.doFilter(requestWrapper, streamedDownload ? response : responseWrapper);
         } finally {
             long duration = System.currentTimeMillis() - startTime;
 
@@ -50,7 +52,14 @@ public class LogFilter extends OncePerRequestFilter {
                     requestBody.isEmpty() ? "[Empty]" : requestBody);
 
             // Fontos: a választ vissza kell másolni az eredeti response-ba!
-            responseWrapper.copyBodyToResponse();
+            if (responseWrapper != null) {
+                responseWrapper.copyBodyToResponse();
+            }
         }
+    }
+
+    private static boolean isStreamedDownload(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        return uri != null && uri.startsWith("/api/h5p/") && uri.endsWith("/export");
     }
 }

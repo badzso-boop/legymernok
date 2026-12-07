@@ -29,6 +29,11 @@ import com.legymernok.backend.repository.mission.MissionRepository;
 import com.legymernok.backend.repository.mission.MissionResultRepository;
 import com.legymernok.backend.repository.quiz.QuizSessionRepository;
 import com.legymernok.backend.repository.starsystem.StarSystemRepository;
+import com.legymernok.backend.config.H5PFeatureGateConfig;
+import com.legymernok.backend.exception.InvalidRequestException;
+import com.legymernok.backend.service.featureflag.FeatureFlagService;
+import com.legymernok.backend.service.h5p.H5PContentService;
+import com.legymernok.backend.service.h5p.H5PPermissions;
 import com.legymernok.backend.service.streak.StreakService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
@@ -66,6 +71,8 @@ public class MissionService {
     private final FillInBlankBlankRepository fillInBlankBlankRepository;
     private final FillInBlankDefinitionRepository fillInBlankDefinitionRepository;
     private final MissionGroupRepository missionGroupRepository;
+    private final FeatureFlagService featureFlagService;
+    private final H5PContentService h5pContentService;
 
     @Value("${gitea.template.js.owner}")
     private String jsTemplateRepoOwner;
@@ -101,6 +108,8 @@ public class MissionService {
             throw new UnauthorizedAccessException("You can only add missions to your own star systems or if you have 'mission:create_any_system' permission.");
         }
 
+        requireH5PCreationAllowed(request.getMissionType(), currentUser);
+
         // Ellenőrzés: Név egyedisége az adott rendszerben
         if (missionRepository.existsByStarSystemIdAndName(request.getStarSystemId(), request.getName())) {
             throw new ResourceConflictException("Mission", "name", request.getName());
@@ -126,9 +135,10 @@ public class MissionService {
                 .verificationStatus(VerificationStatus.DRAFT)
                 .build();
 
-        // CONTENT és FILL_IN_BLANK típusú missziókhoz nincs Gitea repo
+        // CONTENT, FILL_IN_BLANK és H5P típusú missziókhoz nincs Gitea repo
         if (request.getMissionType() == MissionType.CONTENT
-                || request.getMissionType() == MissionType.FILL_IN_BLANK) {
+                || request.getMissionType() == MissionType.FILL_IN_BLANK
+                || request.getMissionType() == MissionType.H5P) {
             Mission savedMission = missionRepository.save(mission);
             log.info("New {} mission '{}' created by user '{}'.",
                     request.getMissionType(), savedMission.getName(), currentUser.getUsername());
@@ -215,6 +225,24 @@ public class MissionService {
                 && !hasAuthority(currentUser, "mission:edit_any")) {
             throw new UnauthorizedAccessException("You do not have permission to edit this mission.");
         }
+        // H5P-missziónál a sima mission-jog mellé a h5p:* jog is kell (plans/h5p_fejlesztesi_terv.md 1.1)
+        if (mission.getMissionType() == MissionType.H5P) {
+            H5PPermissions.requireEdit(currentUser, mission);
+        }
+    }
+
+    /**
+     * H5P-misszió csak bekapcsolt {@code h5p_missions} flaggel és {@code h5p:create} joggal jöhet létre,
+     * különben a sima {@code mission:create} jogú user is létrehozhatna ilyet.
+     */
+    private void requireH5PCreationAllowed(MissionType missionType, Cadet currentUser) {
+        if (missionType != MissionType.H5P) {
+            return;
+        }
+        if (!featureFlagService.isEnabled(H5PFeatureGateConfig.FLAG_KEY)) {
+            throw new InvalidRequestException("A H5P-missziók nincsenek engedélyezve.");
+        }
+        H5PPermissions.requireCreate(currentUser);
     }
 
     // A /ws-mission-logs STOMP feliratkozás-ellenőrzéshez (StompAuthChannelInterceptor):
@@ -496,6 +524,8 @@ public class MissionService {
             throw new UnauthorizedAccessException("You can only add missions to your own star systems.");
         }
 
+        requireH5PCreationAllowed(request.getMissionType(), currentUser);
+
         if (missionRepository.existsByStarSystemIdAndName(request.getStarSystemId(), request.getName())) {
             throw new ResourceConflictException("Mission", "name", request.getName());
         }
@@ -542,6 +572,11 @@ public class MissionService {
                 .orElseThrow(() -> new ResourceNotFoundException("Mission", "id", id));
 
         requireMissionEditAccess(missionToUpdate, currentUser);
+
+        // A H5P-tartalom a típushoz kötött (h5p_contents), ezért H5P-ből/H5P-be nem lehet típust váltani.
+        if ((missionToUpdate.getMissionType() == MissionType.H5P) != (request.getMissionType() == MissionType.H5P)) {
+            throw new InvalidRequestException("A H5P-misszió típusa nem módosítható, és más misszió sem alakítható H5P-vé.");
+        }
 
         StarSystem newStarSystem = starSystemRepository.findById(request.getStarSystemId())
                 .orElseThrow(() -> new ResourceNotFoundException("StarSystem", "id", request.getStarSystemId()));
@@ -771,6 +806,9 @@ public class MissionService {
         if (!mission.getOwner().getId().equals(currentUser.getId()) && !hasAuthority(currentUser, "mission:delete_any")) {
             throw new UnauthorizedAccessException("You do not have permission to delete this mission.");
         }
+        if (mission.getMissionType() == MissionType.H5P) {
+            H5PPermissions.requireDelete(currentUser, mission);
+        }
 
         UUID starSystemId = mission.getStarSystem().getId();
         Integer deletedOrder = mission.getOrderIndex();
@@ -799,6 +837,9 @@ public class MissionService {
         fillInBlankOptionRepository.deleteAllByMissionId(id);
         fillInBlankBlankRepository.deleteAllByMissionId(id);
         fillInBlankDefinitionRepository.deleteByMissionId(id);
+        if (mission.getMissionType() == MissionType.H5P) {
+            h5pContentService.deleteForMission(id);
+        }
         missionRepository.delete(mission);
         log.info("Mission deleted: ID {}, Name '{}'", id, mission.getName());
 

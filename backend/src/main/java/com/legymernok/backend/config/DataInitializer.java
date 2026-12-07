@@ -71,6 +71,18 @@ public class DataInitializer implements CommandLineRunner {
         Permission sectorRead  = createPermissionIfNotFound("sector:read",  "Szektorok megtekintése");
         Permission sectorWrite = createPermissionIfNotFound("sector:write", "Szektorok kezelése (létrehozás, szerkesztés, törlés, sorrend)");
 
+        // H5P-missziók (plans/h5p_fejlesztesi_terv.md 1.1) — kezdetben csak ADMIN; moderátor
+        // szerepkör a szerepkör-kezelőben, külön (nem beépített) szerepkörként kaphatja meg
+        Permission h5pCreate = createPermissionIfNotFound("h5p:create", "H5P-misszió létrehozása");
+        Permission h5pEdit = createPermissionIfNotFound("h5p:edit", "Saját H5P-tartalom szerkesztése");
+        Permission h5pEditAny = createPermissionIfNotFound("h5p:edit_any", "Bármely H5P-tartalom szerkesztése");
+        Permission h5pDelete = createPermissionIfNotFound("h5p:delete", "Saját H5P-misszió törlése");
+        Permission h5pDeleteAny = createPermissionIfNotFound("h5p:delete_any", "Bármely H5P-misszió törlése");
+        Permission h5pImport = createPermissionIfNotFound("h5p:import", ".h5p fájl importálása");
+        Permission h5pExport = createPermissionIfNotFound("h5p:export", ".h5p fájl exportálása");
+        Permission h5pViewResults = createPermissionIfNotFound("h5p:view_results", "H5P-missziók eredményeinek megtekintése");
+        Permission h5pManageLibraries = createPermissionIfNotFound("h5p:manage_libraries", "H5P-típusok (library-k) telepítése és engedélyezése");
+
         // --- 2. SZEREPKÖRÖK (ROLES) LÉTREHOZÁSA ---
 
         // ROLE_CADET: Alap jogok (Olvasás, Indítás)
@@ -131,6 +143,16 @@ public class DataInitializer implements CommandLineRunner {
         // Sector
         adminPermissions.add(sectorRead);
         adminPermissions.add(sectorWrite);
+        // H5P
+        adminPermissions.add(h5pCreate);
+        adminPermissions.add(h5pEdit);
+        adminPermissions.add(h5pEditAny);
+        adminPermissions.add(h5pDelete);
+        adminPermissions.add(h5pDeleteAny);
+        adminPermissions.add(h5pImport);
+        adminPermissions.add(h5pExport);
+        adminPermissions.add(h5pViewResults);
+        adminPermissions.add(h5pManageLibraries);
 
         createRoleIfNotFound("ROLE_ADMIN", adminPermissions);
 

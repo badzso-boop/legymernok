@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.legymernok.backend.dto.mission.*;
 import com.legymernok.backend.dto.quiz.QuizDefinition;
 import com.legymernok.backend.exception.ExternalServiceException;
+import com.legymernok.backend.exception.InvalidRequestException;
 import com.legymernok.backend.exception.ResourceConflictException;
 import com.legymernok.backend.exception.ResourceNotFoundException;
 import com.legymernok.backend.exception.UnauthorizedAccessException;
@@ -67,6 +68,8 @@ class MissionServiceTest {
     @Mock private FillInBlankBlankRepository fillInBlankBlankRepository;
     @Mock private FillInBlankDefinitionRepository fillInBlankDefinitionRepository;
     @Mock private MissionGroupRepository missionGroupRepository;
+    @Mock private com.legymernok.backend.service.featureflag.FeatureFlagService featureFlagService;
+    @Mock private com.legymernok.backend.service.h5p.H5PContentService h5pContentService;
     @InjectMocks private MissionService missionService;
 
     private Cadet testUser;
@@ -677,6 +680,175 @@ class MissionServiceTest {
         // Nem dob kivételt – a Gitea hiba el van nyelve
         assertDoesNotThrow(() -> missionService.deleteMission(mission.getId()));
         // A DB rekord mégis törlődik
+        verify(missionRepository).delete(mission);
+    }
+
+    // =========================================================================
+    // H5P-misszió jogosultságok (plans/h5p_fejlesztesi_terv.md 1.1)
+    // =========================================================================
+
+    private CreateMissionInitialRequest h5pInitRequest() {
+        CreateMissionInitialRequest request = new CreateMissionInitialRequest();
+        request.setStarSystemId(testStarSystem.getId());
+        request.setName("H5P Mission");
+        request.setDifficulty(Difficulty.EASY);
+        request.setMissionType(MissionType.H5P);
+        request.setOrderIndex(1);
+        return request;
+    }
+
+    @Test
+    void initializeForgeMission_h5pWhenFlagDisabled_shouldThrowInvalidRequest() {
+        setupAuthentication(testUser);
+        mockUserAuthorities("mission:create", "h5p:create");
+        when(starSystemRepository.findById(testStarSystem.getId())).thenReturn(Optional.of(testStarSystem));
+        when(featureFlagService.isEnabled("h5p_missions")).thenReturn(false);
+
+        assertThrows(InvalidRequestException.class, () -> missionService.initializeForgeMission(h5pInitRequest()));
+        verify(missionRepository, never()).save(any());
+    }
+
+    @Test
+    void initializeForgeMission_h5pWithoutH5pCreatePermission_shouldThrowUnauthorized() {
+        setupAuthentication(testUser);
+        mockUserAuthorities("mission:create");
+        when(starSystemRepository.findById(testStarSystem.getId())).thenReturn(Optional.of(testStarSystem));
+        when(featureFlagService.isEnabled("h5p_missions")).thenReturn(true);
+
+        assertThrows(UnauthorizedAccessException.class, () -> missionService.initializeForgeMission(h5pInitRequest()));
+        verify(missionRepository, never()).save(any());
+    }
+
+    @Test
+    void initializeForgeMission_h5pWithPermissionAndFlag_shouldSaveWithoutGiteaRepo() {
+        setupAuthentication(testUser);
+        mockUserAuthorities("mission:create", "h5p:create");
+        when(starSystemRepository.findById(testStarSystem.getId())).thenReturn(Optional.of(testStarSystem));
+        when(featureFlagService.isEnabled("h5p_missions")).thenReturn(true);
+        when(missionRepository.existsByStarSystemIdAndName(any(), anyString())).thenReturn(false);
+        when(missionRepository.existsByStarSystemIdAndOrderIndex(any(), any())).thenReturn(false);
+        when(missionRepository.save(any(Mission.class))).thenAnswer(i -> {
+            Mission m = i.getArgument(0);
+            if (m.getId() == null) m.setId(UUID.randomUUID());
+            return m;
+        });
+
+        MissionResponse response = missionService.initializeForgeMission(h5pInitRequest());
+
+        assertEquals(MissionType.H5P, response.getMissionType());
+        verify(missionRepository, times(1)).save(any(Mission.class));
+        verifyNoInteractions(giteaService);
+    }
+
+    @Test
+    void createMission_h5pWithoutH5pCreatePermission_shouldThrowUnauthorized() {
+        setupAuthentication(testUser);
+        mockUserAuthorities("mission:create");
+        when(starSystemRepository.findById(testStarSystem.getId())).thenReturn(Optional.of(testStarSystem));
+        when(featureFlagService.isEnabled("h5p_missions")).thenReturn(true);
+
+        CreateMissionRequest request = new CreateMissionRequest();
+        request.setStarSystemId(testStarSystem.getId());
+        request.setName("H5P");
+        request.setMissionType(MissionType.H5P);
+        request.setDifficulty(Difficulty.EASY);
+
+        assertThrows(UnauthorizedAccessException.class, () -> missionService.createMission(request));
+        verify(missionRepository, never()).save(any());
+    }
+
+    @Test
+    void updateMission_changingTypeToH5P_shouldThrowInvalidRequest() {
+        setupAuthentication(testUser);
+        Mission mission = Mission.builder()
+                .id(UUID.randomUUID()).owner(testUser).starSystem(testStarSystem)
+                .name("Quiz").missionType(MissionType.QUIZ).build();
+        when(missionRepository.findById(mission.getId())).thenReturn(Optional.of(mission));
+
+        CreateMissionRequest request = new CreateMissionRequest();
+        request.setStarSystemId(testStarSystem.getId());
+        request.setName("Quiz");
+        request.setMissionType(MissionType.H5P);
+
+        assertThrows(InvalidRequestException.class, () -> missionService.updateMission(mission.getId(), request));
+        verify(missionRepository, never()).save(any());
+    }
+
+    @Test
+    void updateMission_changingTypeFromH5P_shouldThrowInvalidRequest() {
+        setupAuthentication(testUser);
+        mockUserAuthorities("mission:edit", "h5p:edit");
+        Mission mission = Mission.builder()
+                .id(UUID.randomUUID()).owner(testUser).starSystem(testStarSystem)
+                .name("H5P").missionType(MissionType.H5P).build();
+        when(missionRepository.findById(mission.getId())).thenReturn(Optional.of(mission));
+
+        CreateMissionRequest request = new CreateMissionRequest();
+        request.setStarSystemId(testStarSystem.getId());
+        request.setName("H5P");
+        request.setMissionType(MissionType.QUIZ);
+
+        assertThrows(InvalidRequestException.class, () -> missionService.updateMission(mission.getId(), request));
+        verify(missionRepository, never()).save(any());
+    }
+
+    @Test
+    void updateMissionContent_h5pOwnerWithoutH5pEdit_shouldThrowUnauthorized() {
+        setupAuthentication(testUser);
+        mockUserAuthorities("mission:edit");
+        Mission mission = Mission.builder()
+                .id(UUID.randomUUID()).owner(testUser).starSystem(testStarSystem)
+                .missionType(MissionType.H5P).build();
+        when(missionRepository.findById(mission.getId())).thenReturn(Optional.of(mission));
+
+        assertThrows(UnauthorizedAccessException.class, () -> missionService.updateMissionContent(mission.getId(), "x"));
+        verify(missionRepository, never()).save(any());
+    }
+
+    @Test
+    void updateMission_h5pOwnerWithoutH5pEdit_shouldThrowUnauthorized() {
+        setupAuthentication(testUser);
+        mockUserAuthorities("mission:edit");
+        Mission mission = Mission.builder()
+                .id(UUID.randomUUID()).owner(testUser).starSystem(testStarSystem)
+                .name("H5P").missionType(MissionType.H5P).build();
+        when(missionRepository.findById(mission.getId())).thenReturn(Optional.of(mission));
+
+        CreateMissionRequest request = new CreateMissionRequest();
+        request.setStarSystemId(testStarSystem.getId());
+        request.setName("H5P renamed");
+        request.setMissionType(MissionType.H5P);
+
+        assertThrows(UnauthorizedAccessException.class, () -> missionService.updateMission(mission.getId(), request));
+        verify(missionRepository, never()).save(any());
+    }
+
+    @Test
+    void deleteMission_h5pOwnerWithoutH5pDelete_shouldThrowUnauthorized() {
+        setupAuthentication(testUser);
+        mockUserAuthorities("mission:delete");
+        Mission mission = Mission.builder()
+                .id(UUID.randomUUID()).owner(testUser).starSystem(testStarSystem)
+                .missionType(MissionType.H5P).build();
+        when(missionRepository.findById(mission.getId())).thenReturn(Optional.of(mission));
+
+        assertThrows(UnauthorizedAccessException.class, () -> missionService.deleteMission(mission.getId()));
+        verify(missionRepository, never()).delete(any());
+        verifyNoInteractions(h5pContentService);
+    }
+
+    @Test
+    void deleteMission_h5pOwnerWithH5pDelete_shouldDeleteH5pContent() {
+        setupAuthentication(testUser);
+        mockUserAuthorities("mission:delete", "h5p:delete");
+        Mission mission = Mission.builder()
+                .id(UUID.randomUUID()).owner(testUser).starSystem(testStarSystem)
+                .missionType(MissionType.H5P).build();
+        when(missionRepository.findById(mission.getId())).thenReturn(Optional.of(mission));
+
+        missionService.deleteMission(mission.getId());
+
+        verify(h5pContentService).deleteForMission(mission.getId());
         verify(missionRepository).delete(mission);
     }
 

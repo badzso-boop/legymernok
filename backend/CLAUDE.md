@@ -61,7 +61,7 @@ com.legymernok.backend/
 │   │   │                           #   detailedAnswers(JSON), submissionHash, isLate
 │   │   ├── QuizSession.java        # quizSnapshot(JSON), currentAnswers(JSON),
 │   │   │                           #   startTime, endTimeLimit, completed
-│   │   ├── MissionType.java        # CODING, CIRCUIT_SIMULATION, QUIZ, CONTENT, FILL_IN_BLANK
+│   │   ├── MissionType.java        # CODING, CIRCUIT_SIMULATION, QUIZ, CONTENT, FILL_IN_BLANK, H5P
 │   │   ├── MissionStatus.java      # LOCKED, NOT_STARTED, IN_PROGRESS, COMPLETED
 │   │   ├── VerificationStatus.java # DRAFT, PENDING, SUCCESS, FAILED,
 │   │   │                           #   APPROVED, REJECTED, REVIEW_NEEDED
@@ -80,8 +80,10 @@ com.legymernok.backend/
 │   └── ConnectTables/              # CadetMissionRepository
 ├── security/
 │   ├── JwtAuthenticationFilter.java # Bearer token kinyerés, SecurityContext set
-│   └── AcademyFeatureGateFilter.java # /api/academy/** 404 kikapcsolt navigator_academy flagnél,
-│                                     #   a security lánc ELŐTT (AcademyFeatureGateConfig regisztrálja)
+│   ├── AcademyFeatureGateFilter.java # /api/academy/** 404 kikapcsolt navigator_academy flagnél,
+│   │                                 #   a security lánc ELŐTT (AcademyFeatureGateConfig regisztrálja)
+│   └── PathFeatureGateFilter.java    # paraméterezett változat: /api/h5p/** 404 kikapcsolt h5p_missions
+│                                     #   flagnél (H5PFeatureGateConfig regisztrálja)
 ├── service/
 │   ├── admin/                      # LogService, WebSocketLogService
 │   ├── cadet/CadetService.java     # CRUD + Gitea user provision
@@ -161,6 +163,9 @@ com.legymernok.backend/
 | POST | `/api/mission-verification/{id}/callback` | Nyilvános | Gitea Actions webhook |
 | GET | `/api/admin-logs` | `logs:read` | Rendszerlogok |
 | — | `/api/academy/**` | — | Navigátor Akadémia (még nincs végpont); `navigator_academy` flag KI → 404 |
+| POST | `/api/h5p/missions/{id}/import` | `h5p:import` (+ owner vagy `h5p:edit_any`) | `.h5p` feltöltés (multipart `file`, max 50 MB) |
+| GET | `/api/h5p/missions/{id}/export` | `h5p:export` (+ owner vagy `h5p:edit_any`) | `.h5p` letöltés (library-k nélkül) |
+| GET/PUT | `/api/h5p/missions/{id}/content` | `h5p:edit` (saját) / `h5p:edit_any` | Szerkesztői tartalom (helyes válaszokkal!) |
 | GET | `/api/sectors`, `/api/sectors/{id}`, `/api/sectors/{id}/star-systems` | `sector:read` | **Audience-szűrt**: idegen audience → 404. Mindent lát: `sector:write`, `starsystem:create`, `starsystem:edit` |
 | GET | `/api/users` | `user:read` | Felhasználók listája |
 | PUT | `/api/users/{id}` | `user:edit` | Felhasználó szerkesztés |
@@ -290,6 +295,23 @@ mvn test -Dtest=MissionServiceTest     # Egy osztály
 ```
 
 ---
+
+## H5P-missziók (plans/h5p_fejlesztesi_terv.md)
+
+- Az egész `/api/h5p/**` a `h5p_missions` feature flag mögött (KI → 404). H5P-misszió csak bekapcsolt flaggel és
+  `h5p:create` joggal hozható létre — a `MissionService` a sima `/api/missions` végpontokon is ellenőrzi a `h5p:*`
+  jogokat (`H5PPermissions`), és tiltja a típusváltást H5P-be/H5P-ből.
+- Tartalom: `h5p_contents` (a hivatalos `content.json` + `h5p.json` jsonb-ben), média a `h5p_data` volume-on
+  (`h5p.storage.path`, `<root>/content/<storage_key>/`). Import csak a `H5PNativeTypeRegistry` típusait fogadja el;
+  a csomag library-mappáit (futtatható JS) nem csomagoljuk ki. A médiát streamelve írjuk/olvassuk (nem memóriában).
+- **Fájl ↔ DB konzisztencia:** minden import új `storage_key`-be ír; a régi mappa csak sikeres commit után, az új
+  rollbackkor törlődik (`TransactionSynchronization`). Misszió-törléskor is csak commit után törlünk fájlt — ha
+  új H5P-fájlműveletet írsz, ezt a mintát kövesd.
+- **A tartalomban lévő hivatkozások nincsenek validálva** (al-tartalom `library` mezők, média `path`-ok): a
+  lejátszó/szerkesztő ne bízzon bennük (whitelist a regiszter ellen, relatív útvonal a tartalom mappáján belül).
+- `h5p:*` jogok: create, edit, edit_any, delete, delete_any, import, export, view_results, manage_libraries —
+  kezdetben csak ROLE_ADMIN. Moderátor: külön, egyedi szerepkörként (a `DataInitializer` minden induláskor
+  felülírja a beépített szerepkörök jogait).
 
 ## Konvenciók
 
