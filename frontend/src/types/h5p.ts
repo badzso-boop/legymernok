@@ -70,6 +70,7 @@ export interface MultiChoiceFeedback {
 export interface TrueFalseContent extends H5PJson {
   question: string;
   correct?: "true" | "false";
+  l10n?: { trueText?: string; falseText?: string } & H5PJson;
   media?: { type?: H5PMediaLibrary };
   behaviour?: {
     enableRetry?: boolean;
@@ -101,4 +102,6 @@ export interface H5PPlayerProps<C extends H5PJson = H5PJson> {
   onSubmit: (answers: H5PJson) => Promise<H5PAttemptResponse>;
   /** Sikeres teljesítés után a „Tovább” gomb. */
   onComplete?: () => void;
+  /** A kadét korábban már sikeresen teljesítette — a „Tovább” ekkor új kitöltés nélkül is elérhető. */
+  alreadyPassed?: boolean;
 }

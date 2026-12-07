@@ -79,4 +79,11 @@ describe("MultiChoicePlayer", () => {
     expect(await screen.findByText("h5p.player.submitError")).toBeInTheDocument();
     expect(tile("Mars")).toHaveAttribute("aria-checked", "true");
   });
+
+  it("offers Next without a new attempt when the mission was already passed", () => {
+    const onComplete = vi.fn();
+    render(<MultiChoicePlayer missionId="m1" content={content} meta={{ singleAnswer: true }} onSubmit={vi.fn()} onComplete={onComplete} alreadyPassed />);
+    fireEvent.click(getRetroBtn("h5p.player.next"));
+    expect(onComplete).toHaveBeenCalled();
+  });
 });

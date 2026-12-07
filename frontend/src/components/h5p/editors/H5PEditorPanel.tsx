@@ -119,7 +119,8 @@ const H5PEditorPanel: React.FC<{ missionId: string }> = ({ missionId }) => {
       a.href = url;
       a.download = `mission-${missionId}.h5p`;
       a.click();
-      URL.revokeObjectURL(url);
+      // Azonnali visszavonás egyes böngészőkben (Firefox) megszakítja a letöltést.
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch {
       setError(t("h5p.editor.errors.export"));
     } finally {
