@@ -61,6 +61,13 @@ public interface H5PScorer {
         throw new UnsupportedOperationException();
     }
 
+    /**
+     * Mentéskor/importkor: a tartalom szerkezetileg lejátszható-e (különben pl. egy hiányos kérdés miatt a
+     * misszió teljesíthetetlen lenne). @throws InvalidRequestException ha nem
+     */
+    default void validateContent(JsonNode content) {
+    }
+
     /** Engedi-e a tartalom az újrapróbálást ({@code behaviour.enableRetry}, alapból igen). */
     default boolean retryEnabled(JsonNode content) {
         return content.path("behaviour").path("enableRetry").asBoolean(true);

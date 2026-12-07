@@ -55,6 +55,7 @@ public class H5PContentService {
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
     private final H5PSessionRepository sessionRepository;
+    private final com.legymernok.backend.service.h5p.scoring.H5PScorerRegistry scorerRegistry;
 
     /** Streamelt export: a hívó a {@code writer}-rel írja a zipet a válaszba. */
     public record ExportedPackage(String filename, ExportWriter writer) {}
@@ -76,6 +77,7 @@ public class H5PContentService {
         H5PPackageService.ParsedPackage parsed;
         try {
             parsed = packageService.parse(packageStream, storageService.sinkFor(newStorageKey));
+            validateForPlayer(parsed.mainLibrary(), readJson(parsed.contentJson()));
         } catch (RuntimeException e) {
             storageService.deleteContent(newStorageKey);
             throw e;
@@ -165,6 +167,7 @@ public class H5PContentService {
         if (contentJson.getBytes(StandardCharsets.UTF_8).length > H5PPackageService.MAX_CONTENT_JSON) {
             throw new InvalidRequestException("A H5P-tartalom túl nagy.");
         }
+        validateForPlayer(request.getMainLibrary(), request.getContent());
 
         H5PContent content = contentRepository.findByMissionIdForUpdate(missionId)
                 .orElseGet(() -> H5PContent.builder().mission(mission).storageKey(UUID.randomUUID()).build());
@@ -175,9 +178,14 @@ public class H5PContentService {
         content.setMajorVersion(version.major());
         content.setMinorVersion(version.minor());
         content.setTitle(title);
+        // Csak tényleges tartalomváltozáskor szakítjuk meg a folyamatban lévő kitöltéseket (pl. címnél nem).
+        boolean contentChanged = content.getContentJson() == null
+                || !readJson(content.getContentJson()).equals(request.getContent());
         content.setContentJson(contentJson);
         H5PContent saved = contentRepository.saveAndFlush(content);
-        sessionRepository.deleteAllByMissionId(missionId);
+        if (contentChanged) {
+            sessionRepository.deleteAllByMissionId(missionId);
+        }
         log.info("H5P content saved for mission {} by '{}' ({})", missionId, currentUser.getUsername(), request.getMainLibrary());
         return toResponse(saved);
     }
@@ -215,6 +223,11 @@ public class H5PContentService {
                 action.accept(status == STATUS_COMMITTED);
             }
         });
+    }
+
+    /** A típus pontozója szerint lejátszható-e a tartalom (ha már van natív pontozója). */
+    private void validateForPlayer(String mainLibrary, JsonNode content) {
+        scorerRegistry.find(mainLibrary).ifPresent(scorer -> scorer.validateContent(content));
     }
 
     private Mission loadH5PMission(UUID missionId) {

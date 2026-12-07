@@ -41,6 +41,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -176,6 +178,29 @@ class H5PPlayServiceTest {
             scsSession = i.getArgument(0);
             return scsSession;
         });
+        lenient().when(sessionRepository.insertIfAbsent(eq(cadet.getId()), eq(mission.getId()), anyString())).thenAnswer(i -> {
+            if (scsSession != null) return 0;
+            scsSession = com.legymernok.backend.model.h5p.H5PSession.builder().state(i.getArgument(2)).build();
+            return 1;
+        });
+        lenient().doAnswer(i -> {
+            scsSession = null;
+            return null;
+        }).when(sessionRepository).delete(any());
+        grant("mission:start");
+    }
+
+    private void grant(String... authorities) {
+        java.util.Set<com.legymernok.backend.model.auth.Permission> permissions = new HashSet<>();
+        for (String name : authorities) {
+            com.legymernok.backend.model.auth.Permission p = new com.legymernok.backend.model.auth.Permission();
+            p.setName(name);
+            permissions.add(p);
+        }
+        com.legymernok.backend.model.auth.Role role = new com.legymernok.backend.model.auth.Role();
+        role.setName("TEST");
+        role.setPermissions(permissions);
+        cadet.setRoles(java.util.Set.of(role));
     }
 
     private int correctDisplayIndex(H5PPlayResponse play, int question, String correctText) {
@@ -251,5 +276,49 @@ class H5PPlayServiceTest {
 
         assertThat(result.getFeedback().path("showSolutions").asBoolean()).isFalse();
         verify(attemptRepository).save(argThat((H5PAttempt a) -> a.getAnswers().equals("{\"selected\":[1]}")));
+    }
+
+    @Test
+    void singleChoiceSet_withoutMissionStart_isPreviewWithoutSession() {
+        useSingleChoiceSet();
+        cadet.setRoles(new HashSet<>());
+        H5PPlayResponse play = service.getPlay(mission.getId());
+        assertThat(play.getSession().path("preview").asBoolean()).isTrue();
+        assertThat(play.getContent().path("choices")).hasSize(2);
+        verify(sessionRepository, never()).insertIfAbsent(any(), any(), anyString());
+    }
+
+    @Test
+    void singleChoiceSet_retryDisabledAndAlreadySubmitted_isLocked_andStepsRejected() throws Exception {
+        useSingleChoiceSet();
+        content.setContentJson(SCS_CONTENT.replace("\"passPercentage\":50", "\"passPercentage\":50,\"enableRetry\":false"));
+        when(attemptRepository.existsByCadetIdAndMissionId(cadet.getId(), mission.getId())).thenReturn(true);
+
+        H5PPlayResponse play = service.getPlay(mission.getId());
+        assertThat(play.getSession().path("locked").asBoolean()).isTrue();
+        verify(sessionRepository, never()).insertIfAbsent(any(), any(), anyString());
+        assertThrows(com.legymernok.backend.exception.ResourceConflictException.class,
+                () -> service.step(mission.getId(), om.readTree("{\"question\":0,\"answer\":0}")));
+    }
+
+    @Test
+    void singleChoiceSet_sessionFromOlderContent_isRecreatedOnPlay_andRejectedOnStep() throws Exception {
+        useSingleChoiceSet();
+        service.getPlay(mission.getId());
+        String oldState = scsSession.getState();
+
+        // a tartalom közben megváltozott (pl. versenyhelyzet a szerkesztői mentéssel)
+        content.setContentJson(SCS_CONTENT.replace("Q2", "Q2-új"));
+        assertThrows(InvalidRequestException.class,
+                () -> service.step(mission.getId(), om.readTree("{\"question\":0,\"answer\":0}")));
+
+        service.getPlay(mission.getId());
+        assertThat(scsSession.getState()).isNotEqualTo(oldState);
+    }
+
+    @Test
+    void fingerprint_ignoresKeyOrderAndWhitespace() {
+        assertThat(service.fingerprint("{\"a\":1,\"b\":[{\"y\":2,\"x\":3}]}"))
+                .isEqualTo(service.fingerprint("{ \"b\": [ {\"x\":3, \"y\":2} ], \"a\": 1 }"));
     }
 }

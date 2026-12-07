@@ -32,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -70,15 +71,19 @@ public class H5PPlayService {
         JsonNode playerContent;
         JsonNode sessionView = null;
         if (scorer.usesSession()) {
-            H5PSession session = sessionRepository.findByCadetIdAndMissionId(cadet.getId(), missionId)
-                    .orElseGet(() -> sessionRepository.save(H5PSession.builder()
-                            .cadet(cadet)
-                            .mission(content.getMission())
-                            .state(writeJson(scorer.newSessionState(contentJson)))
-                            .build()));
-            ObjectNode state = readState(session);
-            playerContent = scorer.sanitizeForPlayer(contentJson, state);
-            sessionView = scorer.sessionView(contentJson, state);
+            boolean canPlay = hasAuthority(cadet, "mission:start");
+            boolean locked = !scorer.retryEnabled(contentJson)
+                    && attemptRepository.existsByCadetIdAndMissionId(cadet.getId(), missionId);
+            if (!canPlay || locked) {
+                // Előnézet (nincs mission:start) vagy lezárt (egy próbálkozás, már beküldve): nem jön létre
+                // munkamenet, a tartalom egy eldobható keveréssel megy ki, válaszolni nem lehet.
+                playerContent = scorer.sanitizeForPlayer(contentJson, scorer.newSessionState(contentJson));
+                sessionView = objectMapper.createObjectNode().put(locked ? "locked" : "preview", true);
+            } else {
+                ObjectNode state = loadOrCreateSession(cadet, missionId, scorer, content, contentJson);
+                playerContent = scorer.sanitizeForPlayer(contentJson, state);
+                sessionView = scorer.sessionView(contentJson, state);
+            }
         } else {
             playerContent = scorer.sanitizeForPlayer(contentJson);
         }
@@ -108,9 +113,14 @@ public class H5PPlayService {
         if (writeJson(step).length() > MAX_ANSWERS_JSON) {
             throw new InvalidRequestException("A beküldött válasz túl nagy.");
         }
+        if (!scorer.retryEnabled(readJson(content.getContentJson()))
+                && attemptRepository.existsByCadetIdAndMissionId(cadet.getId(), missionId)) {
+            throw new ResourceConflictException("H5PAttempt", "missionId", missionId,
+                    "Ennél a feladatnál csak egy próbálkozás engedélyezett.");
+        }
         H5PSession session = sessionRepository.findForUpdate(cadet.getId(), missionId)
                 .orElseThrow(() -> new InvalidRequestException("Előbb nyisd meg a feladatot."));
-        ObjectNode state = readState(session);
+        ObjectNode state = requireCurrentState(session, content);
         ObjectNode feedback = scorer.checkStep(readJson(content.getContentJson()), state, step);
         session.setState(writeJson(state));
         sessionRepository.save(session);
@@ -139,7 +149,7 @@ public class H5PPlayService {
             // A pontszám a szerveren zárolt lépésekből jön, a kliens által küldött adat nem számít.
             H5PSession session = sessionRepository.findForUpdate(cadet.getId(), missionId)
                     .orElseThrow(() -> new InvalidRequestException("Előbb nyisd meg a feladatot."));
-            result = scorer.scoreSession(contentJson, readState(session));
+            result = scorer.scoreSession(contentJson, requireCurrentState(session, content));
             answersJson = session.getState();
             sessionRepository.delete(session);
         } else {
@@ -184,6 +194,77 @@ public class H5PPlayService {
     /** Upsert (ON CONFLICT): két egyidejű első sikeres beküldés se bukjon unique-sértéssel. */
     private void markCompleted(Cadet cadet, Mission mission) {
         cadetMissionRepository.upsertCompleted(cadet.getId(), mission.getId());
+    }
+
+    /** A munkamenet a tartalom aktuális változatához tartozik-e (a state-ben tárolt lenyomat alapján). */
+    private ObjectNode loadOrCreateSession(Cadet cadet, UUID missionId, H5PScorer scorer,
+                                           H5PContent content, JsonNode contentJson) {
+        String fingerprint = fingerprint(content.getContentJson());
+        Optional<H5PSession> existing = sessionRepository.findByCadetIdAndMissionId(cadet.getId(), missionId);
+        if (existing.isPresent() && fingerprint.equals(readState(existing.get()).path("contentHash").asText())) {
+            return readState(existing.get());
+        }
+        // Nincs, vagy egy korábbi tartalomváltozathoz tartozik (versenyhelyzet a szerkesztői mentéssel).
+        existing.ifPresent(stale -> {
+            sessionRepository.delete(stale);
+            sessionRepository.flush();
+        });
+        ObjectNode fresh = scorer.newSessionState(contentJson);
+        fresh.put("contentHash", fingerprint);
+        sessionRepository.insertIfAbsent(cadet.getId(), missionId, writeJson(fresh));
+        return sessionRepository.findByCadetIdAndMissionId(cadet.getId(), missionId)
+                .map(this::readState)
+                .orElseThrow(() -> new IllegalStateException("H5P session not created"));
+    }
+
+    private ObjectNode requireCurrentState(H5PSession session, H5PContent content) {
+        ObjectNode state = readState(session);
+        if (!fingerprint(content.getContentJson()).equals(state.path("contentHash").asText())) {
+            throw new InvalidRequestException("A feladat közben megváltozott — kezdd újra.");
+        }
+        return state;
+    }
+
+    /**
+     * A tartalom lenyomata kulcs-rendezett (kanonikus) formából: a Postgres jsonb a mentett szöveget
+     * átrendezheti, így a nyers string összevetése hamis eltérést adna.
+     */
+    String fingerprint(String contentJson) {
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(canonical(readJson(contentJson)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(hash);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static String canonical(JsonNode node) {
+        if (node.isObject()) {
+            StringBuilder sb = new StringBuilder("{");
+            java.util.List<String> keys = new java.util.ArrayList<>();
+            node.fieldNames().forEachRemaining(keys::add);
+            java.util.Collections.sort(keys);
+            for (int i = 0; i < keys.size(); i++) {
+                if (i > 0) sb.append(',');
+                sb.append(com.fasterxml.jackson.databind.node.TextNode.valueOf(keys.get(i))).append(':')
+                        .append(canonical(node.get(keys.get(i))));
+            }
+            return sb.append('}').toString();
+        }
+        if (node.isArray()) {
+            StringBuilder sb = new StringBuilder("[");
+            for (int i = 0; i < node.size(); i++) {
+                if (i > 0) sb.append(',');
+                sb.append(canonical(node.get(i)));
+            }
+            return sb.append(']').toString();
+        }
+        return node.toString();
+    }
+
+    private static boolean hasAuthority(Cadet cadet, String authority) {
+        return cadet.getAuthorities().stream().anyMatch(a -> authority.equals(a.getAuthority()));
     }
 
     private ObjectNode readState(H5PSession session) {

@@ -81,4 +81,17 @@ class SingleChoiceSetScorerTest {
     void clientAnswersPath_isNotSupported() throws Exception {
         assertThrows(InvalidRequestException.class, () -> scorer.score(content(), om.readTree("{}"), true));
     }
+
+    @Test
+    void validateContent_rejectsUnplayableContent() throws Exception {
+        scorer.validateContent(content());
+        for (String bad : new String[]{
+                "{\"choices\":[]}",
+                "{\"choices\":[{\"question\":\"Q\"}]}",
+                "{\"choices\":[{\"question\":\"Q\",\"answers\":[\"a\"]}]}",
+                "{\"choices\":[{\"question\":\"Q\",\"answers\":[\"a\",\" \"]}]}",
+                "{\"choices\":[{\"question\":\"Q\",\"answers\":[\"a\",\"b\",\"c\",\"d\",\"e\"]}]}"}) {
+            assertThrows(InvalidRequestException.class, () -> scorer.validateContent(om.readTree(bad)), bad);
+        }
+    }
 }

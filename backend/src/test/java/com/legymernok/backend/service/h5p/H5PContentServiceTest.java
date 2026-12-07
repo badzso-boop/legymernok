@@ -88,7 +88,9 @@ class H5PContentServiceTest {
         storageService = new H5PStorageService(storageRoot.toString());
         service = new H5PContentService(contentRepository, missionRepository, cadetRepository,
                 new H5PPackageService(objectMapper, registry), storageService, registry, objectMapper,
-                new TransactionTemplate(txManager), sessionRepository);
+                new TransactionTemplate(txManager), sessionRepository,
+                new com.legymernok.backend.service.h5p.scoring.H5PScorerRegistry(java.util.List.of(
+                        new com.legymernok.backend.service.h5p.scoring.SingleChoiceSetScorer(objectMapper))));
 
         owner = cadet("owner");
         other = cadet("other");
@@ -350,5 +352,30 @@ class H5PContentServiceTest {
         });
 
         assertThat(storageService.listContentFiles(content.getStorageKey())).containsExactly("a.png");
+    }
+
+    @Test
+    void saveContent_invalidSingleChoiceSet_isRejected() throws Exception {
+        loginAs(owner, "h5p:edit");
+        SaveH5PContentRequest request = SaveH5PContentRequest.builder()
+                .mainLibrary("H5P.SingleChoiceSet").title("Villám")
+                .content(objectMapper.readTree("{\"choices\":[{\"question\":\"Q\",\"answers\":[\"csak egy\"]}]}"))
+                .build();
+
+        assertThrows(InvalidRequestException.class, () -> service.saveContent(mission.getId(), request));
+        verify(contentRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void saveContent_titleOnlyChange_keepsRunningSessions() throws Exception {
+        loginAs(owner, "h5p:edit");
+        H5PContent existing = H5PContent.builder().id(UUID.randomUUID()).mission(mission).storageKey(UUID.randomUUID())
+                .mainLibrary("H5P.MultiChoice").majorVersion(1).minorVersion(16).title("régi")
+                .contentJson(objectMapper.writeValueAsString(mcRequest().getContent())).h5pJson("{}").build();
+        when(contentRepository.findByMissionIdForUpdate(mission.getId())).thenReturn(Optional.of(existing));
+
+        service.saveContent(mission.getId(), mcRequest());
+
+        verify(sessionRepository, never()).deleteAllByMissionId(any());
     }
 }

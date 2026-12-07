@@ -53,6 +53,25 @@ public class SingleChoiceSetScorer implements H5PScorer {
     }
 
     @Override
+    public void validateContent(JsonNode content) {
+        JsonNode choices = content.path("choices");
+        if (!choices.isArray() || choices.isEmpty()) {
+            throw new InvalidRequestException("A villámkvízben legalább egy kérdés kell.");
+        }
+        for (JsonNode choice : choices) {
+            JsonNode answers = choice.path("answers");
+            if (!choice.path("question").isTextual() || !answers.isArray() || answers.size() < 2 || answers.size() > 4) {
+                throw new InvalidRequestException("Minden villámkvíz-kérdéshez szöveg és 2–4 válasz kell.");
+            }
+            for (JsonNode answer : answers) {
+                if (!answer.isTextual() || answer.asText().isBlank()) {
+                    throw new InvalidRequestException("A villámkvíz válaszai nem lehetnek üresek.");
+                }
+            }
+        }
+    }
+
+    @Override
     public ObjectNode newSessionState(JsonNode content) {
         ObjectNode state = objectMapper.createObjectNode();
         ArrayNode order = state.putArray("order");
