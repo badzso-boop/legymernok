@@ -18,6 +18,14 @@ vi.mock("../../../context/ChatContext", () => ({
   }),
 }));
 
+vi.mock("../../../context/AuthContext", () => ({
+  useAuth: () => ({ hasRole: () => false }),
+}));
+
+vi.mock("../../../hooks/useFeatureFlag", () => ({
+  useFeatureFlag: () => false,
+}));
+
 vi.mock("../../../api/client", () => ({
   default: {
     get: vi.fn(),
