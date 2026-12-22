@@ -69,7 +69,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               user: {
                 ...prev.user!, // Megtartjuk az exp-et stb.
                 username: response.data.username,
-                roles: response.data.roles, // FRISS ROLE-OK!
+                // A JWT "roles" claimje a szerepkör-neveket ÉS a jogosultságokat is tartalmazza,
+                // a /me ezeket külön adja vissza — a hasRole() mindkettőre kérdez.
+                roles: [
+                  ...(response.data.roles ?? []),
+                  ...(response.data.permissions ?? []),
+                ],
                 // Itt jöhet még avatarUrl, fullName, ha a backend küldi
               },
               isLoading: false,
