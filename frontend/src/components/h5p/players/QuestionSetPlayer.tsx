@@ -28,9 +28,11 @@ const toAttempt = (r: QuestionSetChildResult): H5PAttemptResponse => ({
   feedback: (r.feedback as H5PJson) ?? null,
 });
 
-/** Az `endGame.overallFeedback` sávjai közül az, amelyikbe a százalék esik. */
-function overallFeedback(content: QuestionSetContent, percentage: number): string | undefined {
-  return content.endGame?.overallFeedback?.find((f) => percentage >= (f.from ?? 0) && percentage <= (f.to ?? 100))?.feedback || undefined;
+/** Az `endGame.overallFeedback` sávjai közül az, amelyikbe a százalék esik, a `@score`/`@total` helyőrzőkkel (questionset.js 646). */
+function overallFeedback(content: QuestionSetContent, score: number, maxScore: number): string | undefined {
+  const percentage = maxScore ? Math.floor((100 * score) / maxScore) : 100;
+  const text = content.endGame?.overallFeedback?.find((f) => percentage >= (f.from ?? 0) && percentage <= (f.to ?? 100))?.feedback;
+  return text ? text.replace(/@score/g, String(score)).replace(/@total/g, String(maxScore)) : undefined;
 }
 
 /**
@@ -48,6 +50,8 @@ const QuestionSetPlayer: React.FC<H5PPlayerProps<QuestionSetContent>> = ({
   const total = questions.length;
   const backwardsDisabled = content.disableBackwardsNavigation === true;
   const readOnly = session?.preview === true || session?.locked === true;
+  // override.checkButton = false: csak a végén van ellenőrzés — a gyermekek gombjai rejtve (a szerver sem árul el pontot).
+  const checkAtEndOnly = content.override?.checkButton === false;
 
   /** A munkamenetből visszatöltött eredmények (újratöltés után ezek a kérdések már ellenőrzöttek). */
   const restored = useMemo(
@@ -59,6 +63,12 @@ const QuestionSetPlayer: React.FC<H5PPlayerProps<QuestionSetContent>> = ({
   );
   const [answered, setAnswered] = useState<boolean[]>(() => Array(total).fill(false));
   const answersRef = useRef<(H5PJson | null)[]>(Array(total).fill(null));
+  /** Kérdésenként az ebben a nézetben utoljára ellenőrzött válasz (JSON) — ebből tudjuk, változott-e azóta. */
+  const lastCheckedRef = useRef<(string | undefined)[]>(Array(total).fill(undefined));
+  const resultsRef = useRef(results);
+  resultsRef.current = results;
+  /** Folyamatban lévő ellenőrzések: a Befejezés megvárja őket. */
+  const pendingRef = useRef(new Set<Promise<unknown>>());
 
   const [phase, setPhase] = useState<Phase>(content.introPage?.showIntroPage ? "intro" : "questions");
   const [current, setCurrent] = useState(0);
@@ -66,18 +76,33 @@ const QuestionSetPlayer: React.FC<H5PPlayerProps<QuestionSetContent>> = ({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const record = useCallback((pos: number, r: QuestionSetChildResult) => {
-    setResults((prev) => prev.map((x, i) => (i === pos ? r : x)));
+  const record = useCallback((pos: number, r: QuestionSetChildResult | null) => {
+    resultsRef.current = resultsRef.current.map((x, i) => (i === pos ? r : x));
+    setResults(resultsRef.current);
   }, []);
+
+  const step = useCallback(
+    async (payload: H5PJson): Promise<H5PJson> => {
+      if (!onStep) throw new Error("no step handler");
+      const promise = onStep(payload);
+      pendingRef.current.add(promise);
+      try {
+        return await promise;
+      } finally {
+        pendingRef.current.delete(promise);
+      }
+    },
+    [onStep],
+  );
 
   const check = useCallback(
     async (pos: number, answers: H5PJson): Promise<QuestionSetChildResult> => {
-      if (!onStep) throw new Error("no step handler");
-      const r = (await onStep({ question: pos, answers })) as unknown as QuestionSetChildResult;
+      const r = (await step({ question: pos, answers })) as unknown as QuestionSetChildResult;
+      lastCheckedRef.current[pos] = JSON.stringify(answers);
       record(pos, r);
       return r;
     },
-    [onStep, record],
+    [step, record],
   );
 
   /** Kérdésenként stabil callbackek (a gyermekek effectje ezektől függ). */
@@ -100,15 +125,27 @@ const QuestionSetPlayer: React.FC<H5PPlayerProps<QuestionSetContent>> = ({
   };
 
   const finish = async () => {
-    const unanswered = results.filter((r, i) => !r && !answersRef.current[i]).length;
+    const unanswered = resultsRef.current.filter((r, i) => !r && !answersRef.current[i]).length;
     if (unanswered > 0 && !window.confirm(t("h5p.player.qsUnansweredConfirm", { count: unanswered }))) return;
     setBusy(true);
     setError(null);
     try {
-      // A megválaszolt, de nem ellenőrzött kérdések kiértékelése (a hivatalos lejátszó is ezt teszi).
+      // Egy gyermek épp folyamatban lévő ellenőrzése előbb fusson le (különben a lenti újraellenőrzés ütközne vele).
+      await Promise.allSettled([...pendingRef.current]);
+      // A hivatalos lejátszó befejezéskor minden kérdés AKTUÁLIS válaszát pontozza: a nem ellenőrzött vagy az
+      // ellenőrzés óta módosított válaszokat kiértékeljük, az újrapróbálás után üresen hagyottat töröljük (0 pont).
       for (let i = 0; i < total; i++) {
+        const stored = resultsRef.current[i];
+        if (stored?.locked) continue;
         const answers = answersRef.current[i];
-        if (!results[i] && answers) await check(i, answers);
+        const last = lastCheckedRef.current[i];
+        if (answers && JSON.stringify(answers) !== last) {
+          await check(i, answers);
+        } else if (!answers && stored && last !== undefined) {
+          await step({ question: i, clear: true });
+          lastCheckedRef.current[i] = undefined;
+          record(i, null);
+        }
       }
       setFinalResult(await onSubmit({}));
       setPhase("result");
@@ -162,7 +199,7 @@ const QuestionSetPlayer: React.FC<H5PPlayerProps<QuestionSetContent>> = ({
     const feedback = finalResult.feedback as QuestionSetFeedback | null;
     return (
       <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%" }}>
-        <ResultBanner result={finalResult} message={overallFeedback(content, finalResult.percentage)} />
+        <ResultBanner result={finalResult} message={overallFeedback(content, finalResult.score, finalResult.maxScore)} />
         <Box component="table" data-testid="h5p-qs-results"
           sx={{ mt: 3, width: "100%", maxWidth: 700, borderCollapse: "collapse", fontFamily: retroQuiz.font, color: retroQuiz.text,
                 "& th, & td": { borderBottom: `1px solid ${retroQuiz.border}`, p: 1, textAlign: "left" }, "& th": { color: retroQuiz.dim, fontWeight: "normal" } }}>
@@ -203,6 +240,7 @@ const QuestionSetPlayer: React.FC<H5PPlayerProps<QuestionSetContent>> = ({
 
   const dotState = (i: number) => {
     const r = results[i];
+    if (r && typeof r.score !== "number") return "answered"; // csak-a-végén-ellenőrzés: a pont rejtett
     if (r) return r.maxScore > 0 && r.score === r.maxScore ? "correct" : "incorrect";
     return answered[i] ? "answered" : "empty";
   };
@@ -226,7 +264,8 @@ const QuestionSetPlayer: React.FC<H5PPlayerProps<QuestionSetContent>> = ({
                   role="tab"
                   aria-selected={i === current}
                   aria-label={t("h5p.player.qsDot", { n: i + 1, state: t(`h5p.player.qsState.${state}`) })}
-                  disabled={backwardsDisabled && i < current}
+                  // visszalépés-tiltásnál a pontsor nem navigál (questionset.js handleProgressDotClick)
+                  disabled={backwardsDisabled}
                   onClick={() => goTo(i)}
                   data-testid={`h5p-qs-dot-${i}`}
                   data-state={state}
@@ -248,7 +287,7 @@ const QuestionSetPlayer: React.FC<H5PPlayerProps<QuestionSetContent>> = ({
         const previous = restored[i];
         return (
           <Box key={i} role="tabpanel" hidden={i !== current} sx={{ width: "100%", display: i === current ? "flex" : "none", flexDirection: "column", alignItems: "center" }}>
-            {previous && (
+            {previous && typeof previous.score === "number" && (
               <Alert severity={previous.locked ? "info" : "success"} sx={{ mb: 2, width: "100%", maxWidth: 700 }}>
                 {t("h5p.player.qsPreviouslyChecked", { score: previous.score, max: previous.maxScore })}
               </Alert>
@@ -261,7 +300,7 @@ const QuestionSetPlayer: React.FC<H5PPlayerProps<QuestionSetContent>> = ({
                 meta={q.meta ?? {}}
                 onSubmit={handlers[i].submit}
                 onAnswerChange={handlers[i].change}
-                active={i === current && !busy}
+                active={i === current && !busy && !checkAtEndOnly && !readOnly}
               />
               </ResultBannerVariant.Provider>
             ) : (
