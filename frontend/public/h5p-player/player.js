@@ -58,6 +58,9 @@
       frameJs: "/h5p-player/standalone/frame.bundle.js",
       frameCss: "/h5p-player/standalone/styles/h5p.css",
       customCss: "/h5p-player/retro.css",
+      // div: a H5P közvetlenül ebbe az oldalba renderel. Az alapértelmezett "iframe" egy beágyazott iframe-be írna
+      // (contentDocument.open()), de sandbox alatt (átlátszatlan origin) annak a dokumentuma nem érhető el.
+      embedType: "div",
       frame: false,
       copyright: false,
       export: false,
