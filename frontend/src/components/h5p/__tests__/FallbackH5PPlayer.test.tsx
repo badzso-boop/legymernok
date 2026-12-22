@@ -15,9 +15,9 @@ const content = { cards: [] };
 
 const passed: H5PAttemptResponse = { score: 1, maxScore: 1, percentage: 100, passed: true, submittedAt: null, feedback: null };
 
-function setup(mainLibrary = "H5P.MemoryGame", onSubmit = vi.fn().mockResolvedValue(passed)) {
+function setup(nonScored = false, onSubmit = vi.fn().mockResolvedValue(passed)) {
   const onComplete = vi.fn();
-  render(<FallbackH5PPlayer missionId="m1" mainLibrary={mainLibrary} content={content} meta={meta} onSubmit={onSubmit} onComplete={onComplete} />);
+  render(<FallbackH5PPlayer missionId="m1" content={content} meta={{ ...meta, nonScored }} onSubmit={onSubmit} onComplete={onComplete} />);
   const iframe = screen.getByTestId("h5p-fallback-iframe") as HTMLIFrameElement;
   const frameWindow = iframe.contentWindow!;
   const post = vi.spyOn(frameWindow, "postMessage");
@@ -70,15 +70,15 @@ describe("FallbackH5PPlayer", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("offers 'done' only for non-scored content types, after loading", async () => {
-    const scored = setup("H5P.MemoryGame");
+  it("offers 'done' only when the server marks the type non-scored", async () => {
+    const scored = setup(false);
     scored.send({ type: "h5p-loaded" });
     expect(screen.queryByText("h5p.player.markDone")).not.toBeInTheDocument();
   });
 
   it("non-scored content (accordion) is completed with the done button", async () => {
     const onSubmit = vi.fn().mockResolvedValue({ ...passed, score: 0, maxScore: 0 });
-    const { send } = setup("H5P.Accordion", onSubmit);
+    const { send } = setup(true, onSubmit);
     expect(screen.queryByText("h5p.player.markDone")).not.toBeInTheDocument();
     send({ type: "h5p-loaded" });
     fireEvent.click(getRetroBtn("h5p.player.markDone"));

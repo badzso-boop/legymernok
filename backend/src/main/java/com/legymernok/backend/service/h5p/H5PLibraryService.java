@@ -66,6 +66,14 @@ public class H5PLibraryService {
 
     public enum InstallAction { INSTALLED, UPDATED, UNCHANGED }
 
+    /**
+     * Pont nélküli (bemutató) típusok: náluk a teljesítés a megtekintés ({@code maxScore = 0}). Minden más hivatalos
+     * típusnál pontszám kell — a lejátszó (meta.nonScored) és a beküldés-ellenőrzés is ezt használja.
+     */
+    public static final Set<String> NON_SCORED_LIBRARIES = Set.of(
+            "H5P.Accordion", "H5P.Dialogcards", "H5P.ImageHotspots", "H5P.Timeline", "H5P.Agamotto",
+            "H5P.ImageJuxtaposition", "H5P.ImageSlider", "H5P.Chart", "H5P.Collage", "H5P.AdvancedText");
+
     public record InstallResult(H5PLibrary library, InstallAction action) {}
 
     private record StagedLibrary(String folder, String machineName, int major, int minor, int patch, String title,
@@ -102,7 +110,9 @@ public class H5PLibraryService {
             for (StagedLibrary lib : staged) {
                 Optional<H5PLibrary> existing = libraryRepository
                         .findByMachineNameAndMajorVersionAndMinorVersion(lib.machineName(), lib.major(), lib.minor());
-                if (existing.isPresent() && existing.get().getPatchVersion() >= lib.patch()) {
+                // A fájloknak is meg kell lenniük (pl. egy visszaállított volume után a DB-sor még áll, a mappa nem).
+                if (existing.isPresent() && existing.get().getPatchVersion() >= lib.patch()
+                        && storageService.readLibraryJson(lib.folder()).isPresent()) {
                     results.add(new InstallResult(existing.get(), InstallAction.UNCHANGED));
                     continue;
                 }

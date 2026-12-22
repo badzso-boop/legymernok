@@ -98,8 +98,6 @@ export interface H5PMediaLibrary {
 /** A lejátszók közös felülete. */
 export interface H5PPlayerProps<C extends H5PJson = H5PJson> {
   missionId: string;
-  /** A tartalom fő library-je (pl. `H5P.MemoryGame`) — a hivatalos lejátszónak kell. */
-  mainLibrary?: string;
   content: C;
   meta: H5PJson;
   /** Beküldi a választ; a szerver pontoz és visszajelzést ad. */
@@ -255,4 +253,6 @@ export interface H5PFallbackMeta extends H5PJson {
   h5pJson: H5PJson;
   contentPath: string;
   librariesPath: string;
+  /** Pont nélküli (bemutató) típus: a „Megnéztem” teljesít. */
+  nonScored?: boolean;
 }

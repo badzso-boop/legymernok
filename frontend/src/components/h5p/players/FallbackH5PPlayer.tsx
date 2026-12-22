@@ -15,15 +15,6 @@ type PlayerMessage =
   | { type: "h5p-resize"; height?: number }
   | { type: "h5p-xapi"; verb?: string; score?: { raw: number; max: number } | null; success?: boolean | null; root?: boolean };
 
-/**
- * Pont nélküli (bemutató) típusok: itt nincs xAPI-pontszám, a kadét a „Megnéztem” gombbal teljesít. Más típusnál a
- * gomb nem jelenik meg (különben megkerülhetné a feladatot).
- */
-const NON_SCORED_LIBRARIES = new Set([
-  "H5P.Accordion", "H5P.Dialogcards", "H5P.ImageHotspots", "H5P.Timeline", "H5P.Agamotto", "H5P.ImageJuxtaposition",
-  "H5P.ImageSlider", "H5P.Chart", "H5P.Collage", "H5P.AdvancedText", "H5P.Column", "H5P.Flashcards",
-]);
-
 const SCORING_VERBS = new Set(["answered", "completed"]);
 
 /**
@@ -32,7 +23,7 @@ const SCORING_VERBS = new Set(["answered", "completed"]);
  * átlátszatlan originben fut, a fő oldal localStorage-át (JWT) nem éri el. A tartalmat mi küldjük be postMessage-dzsel,
  * a pontot a H5P xAPI-eseményéből adjuk be (CLIENT_XAPI: a szerver csak a korlátokat ellenőrzi).
  */
-const FallbackH5PPlayer: React.FC<H5PPlayerProps> = ({ mainLibrary, content, meta, onSubmit, onComplete, alreadyPassed }) => {
+const FallbackH5PPlayer: React.FC<H5PPlayerProps> = ({ content, meta, onSubmit, onComplete, alreadyPassed }) => {
   const { t } = useTranslation();
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(480);
@@ -42,8 +33,9 @@ const FallbackH5PPlayer: React.FC<H5PPlayerProps> = ({ mainLibrary, content, met
   const [submitting, setSubmitting] = useState(false);
   const lastSubmitted = useRef<string | null>(null);
   const fallback = meta as H5PFallbackMeta;
-  const library = mainLibrary ?? "";
-  const nonScored = NON_SCORED_LIBRARIES.has(library);
+  // Pont nélküli (bemutató) típus — a szerver dönti el (H5PLibraryService.NON_SCORED_LIBRARIES), és csak ilyenkor
+  // fogadja el a „megtekintve” (0/0) eredményt.
+  const nonScored = fallback.nonScored === true;
 
   const submitRef = useRef<(answers: H5PJson) => Promise<void>>(async () => undefined);
   submitRef.current = async (answers: H5PJson) => {

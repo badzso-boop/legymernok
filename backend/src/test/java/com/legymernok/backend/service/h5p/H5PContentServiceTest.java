@@ -227,6 +227,17 @@ class H5PContentServiceTest {
     }
 
     @Test
+    void importPackage_nativeMachineNameWithOtherMajor_isRejectedEvenIfALibraryExists() throws Exception {
+        loginAs(owner, "h5p:import", "h5p:edit");
+        java.util.Map<String, byte[]> entries = validMultiChoiceEntries();
+        entries.put("h5p.json", H5PTestPackages.MC_H5P_JSON.replace("\"majorVersion\":1,\"minorVersion\":16",
+                "\"majorVersion\":2,\"minorVersion\":0").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertThrows(InvalidRequestException.class,
+                () -> service.importPackage(mission.getId(), new ByteArrayInputStream(zip(entries))));
+        verify(libraryService, never()).requirePlayable(any(), anyInt(), anyInt(), any());
+    }
+
+    @Test
     void importPackage_nativeType_doesNotNeedALibrary() {
         loginAs(owner, "h5p:import", "h5p:edit");
         when(contentRepository.findByMissionIdForUpdate(mission.getId())).thenReturn(Optional.empty());

@@ -72,7 +72,6 @@ const H5PMissionView: React.FC<H5PMissionViewProps> = ({ missionId, onComplete }
         <Player
           key={`${missionId}-${reloadKey}`}
           missionId={missionId}
-          mainLibrary={data.mainLibrary}
           content={data.content}
           meta={data.meta}
           session={data.session}

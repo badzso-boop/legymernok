@@ -188,6 +188,7 @@ class H5PPlayServiceTest {
         H5PPlayResponse play = service.getPlay(mission.getId());
 
         assertThat(play.getMeta().path("fallback").asBoolean()).isTrue();
+        assertThat(play.getMeta().path("nonScored").asBoolean()).isFalse();
         assertThat(play.getMeta().path("contentPath").asText()).isEqualTo("/h5p-files/content/" + content.getStorageKey());
         assertThat(play.getMeta().path("librariesPath").asText()).isEqualTo("/h5p-files/libraries");
         assertThat(play.getMeta().path("h5pJson").path("mainLibrary").asText()).isEqualTo("H5P.MemoryGame");
@@ -206,8 +207,29 @@ class H5PPlayServiceTest {
 
         H5PAttemptResponse partial = service.submit(mission.getId(), om.readTree("{\"score\":1,\"maxScore\":3}"));
         assertThat(partial.getPassed()).isFalse();
-        // pont nélküli tartalom (pl. harmonika): a megtekintés teljesítés
+        // pontozott típusnál a „megtekintve” (0/0) nem teljesítés
+        assertThrows(InvalidRequestException.class, () -> service.submit(mission.getId(), om.readTree("{\"score\":0,\"maxScore\":0}")));
+    }
+
+    @Test
+    void submit_nonScoredLibraryType_isCompletedByViewing() throws Exception {
+        useMemoryGame();
+        content.setMainLibrary("H5P.Accordion");
+        content.setMajorVersion(1);
+        content.setMinorVersion(0);
+        when(libraryService.isEnabled("H5P.Accordion", 1, 0)).thenReturn(true);
+        assertThat(service.getPlay(mission.getId()).getMeta().path("nonScored").asBoolean()).isTrue();
         assertThat(service.submit(mission.getId(), om.readTree("{\"score\":0,\"maxScore\":0}")).getPassed()).isTrue();
+    }
+
+    @Test
+    void submit_libraryTypeWithRetryDisabled_allowsOneAttempt() throws Exception {
+        useMemoryGame();
+        content.setContentJson("{\"behaviour\":{\"enableRetry\":false}}");
+        when(libraryService.isEnabled("H5P.MemoryGame", 1, 3)).thenReturn(true);
+        when(attemptRepository.existsByCadetIdAndMissionId(cadet.getId(), mission.getId())).thenReturn(true);
+        assertThrows(com.legymernok.backend.exception.ResourceConflictException.class,
+                () -> service.submit(mission.getId(), om.readTree("{\"score\":3,\"maxScore\":3}")));
     }
 
     @Test

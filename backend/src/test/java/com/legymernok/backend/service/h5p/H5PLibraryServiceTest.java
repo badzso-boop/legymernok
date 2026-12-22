@@ -101,19 +101,38 @@ class H5PLibraryServiceTest {
 
     @Test
     void install_samePatchIsUnchanged_newerPatchReplacesTheFolder() throws Exception {
+        service.install(new ByteArrayInputStream(zip(memoryGamePackage(5))));
         H5PLibrary existing = H5PLibrary.builder().id(UUID.randomUUID()).machineName("H5P.MemoryGame").majorVersion(1).minorVersion(3)
                 .patchVersion(5).title("old").runnable(true).enabled(true).build();
         when(libraryRepository.findByMachineNameAndMajorVersionAndMinorVersion("H5P.MemoryGame", 1, 3)).thenReturn(Optional.of(existing));
 
         assertThat(service.install(new ByteArrayInputStream(zip(memoryGamePackage(5)))).get(0).action())
                 .isEqualTo(H5PLibraryService.InstallAction.UNCHANGED);
-        assertThat(Files.exists(root.resolve("libraries/H5P.MemoryGame-1.3"))).isFalse();
 
         H5PLibraryService.InstallResult updated = service.install(new ByteArrayInputStream(zip(memoryGamePackage(6)))).get(0);
         assertThat(updated.action()).isEqualTo(H5PLibraryService.InstallAction.UPDATED);
         assertThat(updated.library().getPatchVersion()).isEqualTo(6);
         assertThat(updated.library().isEnabled()).isTrue(); // frissítés nem kapcsolja ki
         assertThat(files()).contains("H5P.MemoryGame-1.3/memory-game.js");
+    }
+
+    @Test
+    void install_samePatchWithMissingFiles_isWrittenAgain() throws Exception {
+        // pl. visszaállított volume: a DB-sor megvan, a mappa nincs
+        H5PLibrary existing = H5PLibrary.builder().id(UUID.randomUUID()).machineName("H5P.MemoryGame").majorVersion(1).minorVersion(3)
+                .patchVersion(5).title("old").runnable(true).enabled(true).build();
+        when(libraryRepository.findByMachineNameAndMajorVersionAndMinorVersion("H5P.MemoryGame", 1, 3)).thenReturn(Optional.of(existing));
+
+        assertThat(service.install(new ByteArrayInputStream(zip(memoryGamePackage(5)))).get(0).action())
+                .isEqualTo(H5PLibraryService.InstallAction.UPDATED);
+        assertThat(files()).contains("H5P.MemoryGame-1.3/library.json");
+    }
+
+    @Test
+    void install_fileAndFolderWithTheSameName_isABadRequest() {
+        Map<String, byte[]> e = memoryGamePackage(1);
+        e.put("H5P.Timer-0.4/library.json/x.js", "x".getBytes(StandardCharsets.UTF_8)); // a library.json fájl, nem mappa
+        assertThrows(InvalidRequestException.class, () -> service.install(new ByteArrayInputStream(zip(e))));
     }
 
     @Test

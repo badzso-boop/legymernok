@@ -120,7 +120,7 @@ public class H5PStorageService {
             try (OutputStream out = Files.newOutputStream(dest, StandardOpenOption.CREATE_NEW)) {
                 return copyLimited(in, out, maxBytes);
             }
-        } catch (FileAlreadyExistsException e) {
+        } catch (FileAlreadyExistsException | NotDirectoryException e) {
             throw new InvalidRequestException("Ütköző fájlnevek a H5P-csomagban.");
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to stage H5P library file", e);

@@ -235,6 +235,11 @@ public class H5PContentService {
         if (nativeTypeRegistry.isSupported(parsed.mainLibrary(), parsed.majorVersion())) {
             return;
         }
+        // Natív gépnév más főverzióval: a lejátszó és a pontozó név szerint választ, így a natív kapná — ne engedjük.
+        if (nativeTypeRegistry.getVersion(parsed.mainLibrary()).isPresent()) {
+            throw new InvalidRequestException("Ez a H5P-verzió nem támogatott: " + truncate(parsed.mainLibrary())
+                    + " " + parsed.majorVersion() + "." + parsed.minorVersion());
+        }
         libraryService.requirePlayable(parsed.mainLibrary(), parsed.majorVersion(), parsed.minorVersion(),
                 readJson(parsed.h5pJson()));
     }

@@ -144,7 +144,14 @@ public class H5PPlayService {
         }
         if (scorerRegistry.find(content.getMainLibrary()).isEmpty()) {
             requireFallbackEnabled(content);
-            H5PScorer.ScoreResult clientResult = clientXapiResult(answers);
+            // enableRetry=false (ahol a típus ismeri): egy próbálkozás, mint a natív típusoknál
+            if (!readJson(content.getContentJson()).path("behaviour").path("enableRetry").asBoolean(true)
+                    && attemptRepository.existsByCadetIdAndMissionId(cadet.getId(), missionId)) {
+                throw new ResourceConflictException("H5PAttempt", "missionId", missionId,
+                        "Ennél a feladatnál csak egy próbálkozás engedélyezett.");
+            }
+            H5PScorer.ScoreResult clientResult = clientXapiResult(answers,
+                    H5PLibraryService.NON_SCORED_LIBRARIES.contains(content.getMainLibrary()));
             return saveAttempt(cadet, content, clientResult, writeJson(clientResult.normalizedAnswers()));
         }
         H5PScorer scorer = scorerFor(content);
@@ -182,7 +189,8 @@ public class H5PPlayService {
         com.fasterxml.jackson.databind.node.ObjectNode meta = objectMapper.createObjectNode()
                 .put("fallback", true)
                 .put("contentPath", "/h5p-files/content/" + content.getStorageKey())
-                .put("librariesPath", "/h5p-files/libraries");
+                .put("librariesPath", "/h5p-files/libraries")
+                .put("nonScored", H5PLibraryService.NON_SCORED_LIBRARIES.contains(content.getMainLibrary()));
         meta.set("h5pJson", readJson(content.getH5pJson()));
         return H5PPlayResponse.builder()
                 .missionId(content.getMission().getId())
@@ -207,7 +215,7 @@ public class H5PPlayService {
      * kliens állítása, ezért csak a formát és a korlátokat ellenőrizzük: 0 ≤ score ≤ maxScore ≤ {@value MAX_CLIENT_SCORE}.
      * Pont nélküli tartalomnál (pl. harmonika) maxScore = 0: a megtekintés teljesítés.
      */
-    private H5PScorer.ScoreResult clientXapiResult(JsonNode answers) {
+    private H5PScorer.ScoreResult clientXapiResult(JsonNode answers, boolean nonScored) {
         JsonNode score = answers.path("score");
         JsonNode max = answers.path("maxScore");
         if (!score.isInt() || !max.isInt() || score.asInt() < 0 || max.asInt() < 0
@@ -220,6 +228,10 @@ public class H5PPlayService {
         }
         int s = score.asInt();
         int m = max.asInt();
+        // „Megtekintve” (0/0) csak pont nélküli típusnál teljesítés; pontozott típusnál pontszám kell.
+        if (m == 0 && !nonScored) {
+            throw new InvalidRequestException("Érvénytelen eredmény.");
+        }
         boolean passed = m == 0 || (success.isBoolean() ? success.asBoolean() : s == m);
         com.fasterxml.jackson.databind.node.ObjectNode normalized = objectMapper.createObjectNode()
                 .put("source", "CLIENT_XAPI").put("score", s).put("maxScore", m);
