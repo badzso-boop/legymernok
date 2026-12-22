@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
@@ -129,15 +130,22 @@ export const MissionPlayerShell: React.FC<MissionPlayerShellProps> = ({
     [],
   );
 
+  // Stabil context-érték: ha minden renderben új objektum lenne, a
+  // MissionPlayerHeaderPortal effectje (függősége a ctx) minden Shell-render
+  // után újrafutna (setHeader(null) → setHeader({...})), ami végtelen
+  // render-ciklust okoz (React #185).
+  const contextValue = useMemo(
+    () => ({ actionsContainer, setHeader: setHeaderStable }),
+    [actionsContainer, setHeaderStable],
+  );
+
   const rawTitle = header?.title ?? title;
   const effectiveTitle =
     typeof rawTitle === "string" ? rawTitle.toUpperCase() : rawTitle;
   const effectiveSubtitle = header?.subtitle ?? subtitle;
 
   return (
-    <MissionPlayerShellContext.Provider
-      value={{ actionsContainer, setHeader: setHeaderStable }}
-    >
+    <MissionPlayerShellContext.Provider value={contextValue}>
       <Box
         sx={{
           width: "100%",
