@@ -150,13 +150,11 @@ public class H5PPackageService {
                 break;
             }
         }
-        if (mainDependency == null
-                || !mainDependency.path("majorVersion").canConvertToInt()
-                || !mainDependency.path("minorVersion").canConvertToInt()) {
+        int major = mainDependency == null ? -1 : versionNumber(mainDependency.path("majorVersion"));
+        int minor = mainDependency == null ? -1 : versionNumber(mainDependency.path("minorVersion"));
+        if (major < 0 || minor < 0) {
             throw new InvalidRequestException("A h5p.json nem adja meg a fő library verzióját.");
         }
-        int major = mainDependency.path("majorVersion").asInt();
-        int minor = mainDependency.path("minorVersion").asInt();
 
         // Hogy a típus támogatott-e (natív, vagy telepített hivatalos library), a hívó dönti el
         // (H5PContentService.requireSupported) — itt csak a csomag szerkezetét ellenőrizzük.
@@ -164,6 +162,17 @@ public class H5PPackageService {
         return new ParsedPackage(
                 truncate(title, 255), mainLibrary, major, minor,
                 writeJson(h5p), writeJson(content), List.copyOf(media));
+    }
+
+    /** Verziószám a h5p.json-ból: szám, vagy (a h5p.org exportjaiban) számot tartalmazó string; különben -1. */
+    private static int versionNumber(JsonNode node) {
+        if (node.canConvertToInt() && node.isIntegralNumber()) {
+            return node.asInt();
+        }
+        if (node.isTextual() && node.asText().matches("\\d{1,4}")) {
+            return Integer.parseInt(node.asText());
+        }
+        return -1;
     }
 
     /**

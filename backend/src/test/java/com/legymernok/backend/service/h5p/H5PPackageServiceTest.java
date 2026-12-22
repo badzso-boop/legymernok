@@ -69,6 +69,20 @@ class H5PPackageServiceTest {
     }
 
     @Test
+    void parse_versionsAsStrings_likeH5pOrgExports() {
+        Map<String, byte[]> entries = validMultiChoiceEntries();
+        entries.put("h5p.json", H5PTestPackages.MC_H5P_JSON.replace("\"majorVersion\":1,\"minorVersion\":16",
+                "\"majorVersion\":\"1\",\"minorVersion\":\"16\"").getBytes(StandardCharsets.UTF_8));
+        H5PPackageService.ParsedPackage parsed = parse(entries);
+        assertThat(parsed.majorVersion()).isEqualTo(1);
+        assertThat(parsed.minorVersion()).isEqualTo(16);
+
+        entries.put("h5p.json", H5PTestPackages.MC_H5P_JSON.replace("\"majorVersion\":1", "\"majorVersion\":\"x\"")
+                .getBytes(StandardCharsets.UTF_8));
+        assertThrows(InvalidRequestException.class, () -> parse(entries));
+    }
+
+    @Test
     void parse_zipSlipEntry_isRejected() {
         Map<String, byte[]> entries = validMultiChoiceEntries();
         entries.put("content/../../evil.png", new byte[]{1});
