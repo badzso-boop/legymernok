@@ -56,6 +56,18 @@ class StarMarkupParserTest {
     }
 
     @Test
+    void parseBlanks_attributeTagsAreStripped_soNoSolutionLeaksIntoTip() {
+        assertThat(StarMarkupParser.parseBlanks("<span style=\"color:red\">Paris</span>"))
+                .isEqualTo(new BlanksSolution(List.of("Paris"), null));
+    }
+
+    @Test
+    void parseDragText_decodesEntities_likeTheOfficialHtmlInsertion() {
+        assertThat(StarMarkupParser.parseDragText("don&#039;t:it&apos;s\\+a &amp; b")).isEqualTo(
+                new DragTextSolution("don't", "it's", "a & b", null));
+    }
+
+    @Test
     void jsTrim_removesNbspToo() {
         assertThat(StarMarkupParser.jsTrim("\u00A0 x \t")).isEqualTo("x");
     }

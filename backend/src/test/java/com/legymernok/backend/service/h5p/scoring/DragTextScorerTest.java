@@ -108,6 +108,18 @@ class DragTextScorerTest {
     }
 
     @Test
+    void htmlSpecialcharsEscapedTextField_isDecodedForPlayerAndScoring() {
+        // a H5P a textField-et htmlspecialchars-szal tárolja (pl. h5p.org export)
+        JsonNode c = content("It&#039;s a *don&#039;t* &amp; *x*", "*&lt;b&gt;*", "{}");
+        JsonNode s = scorer.sanitizeForPlayer(c);
+        assertThat(s.path("segments").get(0).path("text").asText()).isEqualTo("It's a ");
+        List<String> words = new ArrayList<>();
+        s.path("words").forEach(w -> words.add(w.asText()));
+        assertThat(words).containsExactlyInAnyOrder("don't", "x", "<b>");
+        assertThat(scorer.score(c, placements("don't", "x"), true).passed()).isTrue();
+    }
+
+    @Test
     void solutions_onlyWhenRevealedOrPassed() {
         JsonNode c = content("*a* *b*", "", "{}");
         JsonNode hidden = scorer.score(c, placements("b", "a"), false).feedback();

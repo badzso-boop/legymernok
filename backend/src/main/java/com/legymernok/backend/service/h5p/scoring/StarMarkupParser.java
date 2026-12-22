@@ -45,7 +45,9 @@ public final class StarMarkupParser {
     private static final Pattern DT_TIP = Pattern.compile(":([^\\\\*]+)");
     private static final Pattern DT_CORRECT = Pattern.compile("\\\\\\+([^\\\\*:]+)");
     private static final Pattern DT_INCORRECT = Pattern.compile("\\\\-([^\\\\*:]+)");
-    private static final Pattern TRAILING_WS = Pattern.compile("\\s+$");
+    private static final Pattern TRAILING_WS = Pattern.compile("[\\s\\u00A0\\uFEFF]+$");
+    // Bármilyen tag (attribútumossal együtt) — ld. parseBlanks
+    private static final Pattern ANY_TAG = Pattern.compile("<[^>]*>");
 
     /**
      * Csillagpárok mentén darabol. Egy pár belseje hézag, ha nem üres (Blanksnél a HTML-tagek nélkül);
@@ -92,24 +94,31 @@ public final class StarMarkupParser {
         return split(text, false);
     }
 
-    /** blanks.js parseSolution (a tagek kiszedésével együtt). */
+    /**
+     * blanks.js parseSolution (a tagek kiszedésével együtt). Eltérés a hivatalostól: MINDEN tag kimarad, az
+     * attribútumos is (a hivatalos csak az attribútum nélkülieket szedi ki) — különben pl. egy
+     * {@code <span style="color:red">} kettőspontja után a megoldás a tippbe, és így a lejátszóhoz kerülne.
+     */
     public static BlanksSolution parseBlanks(String raw) {
-        String content = BLANKS_TAG.matcher(raw).replaceAll("");
+        String content = ANY_TAG.matcher(BLANKS_TAG.matcher(raw).replaceAll("")).replaceAll("");
         String tip = null;
         String solution = content;
         int tipStart = content.indexOf(':');
         if (tipStart != -1) {
-            tip = jsTrim(HtmlUtils.htmlUnescape(content.substring(tipStart + 1)));
+            tip = jsTrim(decodeEntities(content.substring(tipStart + 1)));
             solution = content.substring(0, tipStart);
         }
         List<String> solutions = new ArrayList<>();
         for (String alternative : solution.split("/", -1)) {
-            solutions.add(HtmlUtils.htmlUnescape(jsTrim(alternative)));
+            solutions.add(decodeEntities(jsTrim(alternative)));
         }
         return new BlanksSolution(solutions, tip == null || tip.isEmpty() ? null : tip);
     }
 
-    /** parse-text.js lex. */
+    /**
+     * parse-text.js lex, a mezők entitásai dekódolva: a H5P a {@code textField}-et htmlspecialchars-szal
+     * szűrve tárolja/exportálja, a hivatalos lejátszó pedig HTML-ként szúrja be (tehát dekódolva jelenik meg).
+     */
     public static DragTextSolution parseDragText(String raw) {
         String text = raw;
         String tip = null;
@@ -130,7 +139,17 @@ public final class StarMarkupParser {
             text = text.replaceFirst(Pattern.quote(m.group()), "");
             incorrect = rtrim(m.group(1));
         }
-        return new DragTextSolution(rtrim(text), emptyToNull(tip), emptyToNull(correct), emptyToNull(incorrect));
+        return new DragTextSolution(decodeEntities(rtrim(text)), decodeNullable(emptyToNull(tip)),
+                decodeNullable(emptyToNull(correct)), decodeNullable(emptyToNull(incorrect)));
+    }
+
+    /** HTML-entitások dekódolása (a HTML 4 készleten túl az {@code &apos;}-t is, mint a böngésző). */
+    public static String decodeEntities(String s) {
+        return HtmlUtils.htmlUnescape(s.replace("&apos;", "'"));
+    }
+
+    private static String decodeNullable(String s) {
+        return s == null ? null : decodeEntities(s);
     }
 
     /** H5P.trim. */

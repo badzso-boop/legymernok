@@ -55,7 +55,8 @@ public class DragTextScorer implements H5PScorer {
                     blank.put("tip", tip);
                 }
             } else {
-                segments.addObject().put("type", "text").put("text", part.text());
+                // drag-text.js HTML-ként szúrja be a szöveget → a lejátszó dekódolva kapja (sima szövegként jeleníti meg)
+                segments.addObject().put("type", "text").put("text", StarMarkupParser.decodeEntities(part.text()));
             }
         }
         List<String> words = pool(content);
