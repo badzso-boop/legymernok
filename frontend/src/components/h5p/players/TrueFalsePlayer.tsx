@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Alert, Box } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import RetroButton from "../../RetroButton";
@@ -11,7 +11,7 @@ import { escapeHtml } from "../shared/html";
 import type { H5PAttemptResponse, H5PPlayerProps, TrueFalseContent, TrueFalseFeedback } from "../../../types/h5p";
 
 /** H5P.TrueFalse natív lejátszó (plans/h5p-design/11-true-false.md) a QUIZ dizájnjában. */
-const TrueFalsePlayer: React.FC<H5PPlayerProps<TrueFalseContent>> = ({ missionId, content, onSubmit, onComplete, alreadyPassed }) => {
+const TrueFalsePlayer: React.FC<H5PPlayerProps<TrueFalseContent>> = ({ missionId, content, onSubmit, onComplete, alreadyPassed, active, onAnswerChange }) => {
   const { t } = useTranslation();
   const enableRetry = content.behaviour?.enableRetry !== false;
   const [answer, setAnswer] = useState<boolean | null>(null);
@@ -19,6 +19,10 @@ const TrueFalsePlayer: React.FC<H5PPlayerProps<TrueFalseContent>> = ({ missionId
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const feedback = result?.feedback as TrueFalseFeedback | null | undefined;
+
+  useEffect(() => {
+    onAnswerChange?.(answer === null ? null : { answer });
+  }, [answer, onAnswerChange]);
   // A tartalom saját feliratai (l10n), ha a készítő megadta; különben a mi i18n szövegünk.
   const trueLabel = escapeHtml(content.l10n?.trueText?.trim() || t("h5p.player.true"));
   const falseLabel = escapeHtml(content.l10n?.falseText?.trim() || t("h5p.player.false"));
@@ -66,6 +70,7 @@ const TrueFalsePlayer: React.FC<H5PPlayerProps<TrueFalseContent>> = ({ missionId
       {result && <ResultBanner result={result} message={feedback?.message ? escapeHtml(feedback.message) : undefined} />}
       {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
 
+      {active !== false && (
       <MissionPlayerActions>
         {!result && (
           <RetroButton color="green" labelKey="h5p.player.check" onClick={check} disabled={answer === null || submitting} data-cy="h5p-check-btn" />
@@ -77,6 +82,7 @@ const TrueFalsePlayer: React.FC<H5PPlayerProps<TrueFalseContent>> = ({ missionId
           <RetroButton color="yellow" labelKey="h5p.player.next" onClick={onComplete} data-cy="h5p-next-btn" />
         )}
       </MissionPlayerActions>
+      )}
     </Box>
   );
 };
