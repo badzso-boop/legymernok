@@ -132,3 +132,48 @@ export interface SingleChoiceStepFeedback {
   done: boolean;
   total: number;
 }
+
+/** Hézagkitöltés/szóbehúzás szöveg-darabja a lejátszónak: szöveg, vagy üres hely (a megoldás NINCS benne). */
+export type BlanksSegment =
+  | { type: "text"; html: string }
+  | { type: "blank"; index: number; tip?: string };
+
+/** H5P.Blanks — szerkesztéskor a `questions` (csillagos jelöléssel), lejátszáskor a `segments` van kitöltve. */
+export interface BlanksContent extends H5PJson {
+  text?: string;
+  questions?: string[];
+  segments?: BlanksSegment[][];
+  behaviour?: {
+    enableRetry?: boolean;
+    enableSolutionsButton?: boolean;
+    caseSensitive?: boolean;
+    acceptSpellingErrors?: boolean;
+    showSolutionsRequiresInput?: boolean;
+    separateLines?: boolean;
+    autoCheck?: boolean;
+  } & H5PJson;
+}
+
+export type DragTextSegment =
+  | { type: "text"; text: string }
+  | { type: "blank"; index: number; tip?: string };
+
+/** H5P.DragText — szerkesztéskor `textField`/`distractors`, lejátszáskor `segments` + kevert `words`. */
+export interface DragTextContent extends H5PJson {
+  taskDescription?: string;
+  textField?: string;
+  distractors?: string;
+  segments?: DragTextSegment[];
+  words?: string[];
+  behaviour?: {
+    enableRetry?: boolean;
+    enableSolutionsButton?: boolean;
+    instantFeedback?: boolean;
+  } & H5PJson;
+}
+
+/** Hézagonkénti visszajelzés (Blanks és DragText). */
+export interface BlankFeedback {
+  blanks: { index: number; correct: boolean; solution?: string; feedback?: string }[];
+  showSolutions: boolean;
+}
