@@ -34,6 +34,15 @@ describe("starMarkup", () => {
     expect(parseDragText("two words\\-wrong")).toEqual({ text: "two words", tip: null, correctFeedback: null, incorrectFeedback: "wrong" });
   });
 
+  it("strips attribute tags so no solution leaks into the tip", () => {
+    expect(parseBlanks('<span style="color:red">Paris</span>')).toEqual({ solutions: ["Paris"], tip: null });
+  });
+
+  it("decodes DragText entities like the official HTML insertion", () => {
+    expect(parseDragText("don&#039;t:it&apos;s\\+a &amp; b")).toEqual({ text: "don't", tip: "it's", correctFeedback: "a & b", incorrectFeedback: null });
+    expect(parseDragText("a &amp; b", false).text).toBe("a &amp; b");
+  });
+
   it("jsTrim removes nbsp too", () => {
     expect(jsTrim("\u00A0 x \t")).toBe("x");
   });

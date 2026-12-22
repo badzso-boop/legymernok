@@ -8,7 +8,8 @@ import { retroFieldSx } from "./retroFieldSx";
 import { DraftTextField, StarTextField } from "./StarTextField";
 import { blankInners, replaceBlank, unwrapBlank } from "./starTextModel";
 import { DRAGTEXT_BEHAVIOUR_DEFAULTS, dragTextPreview, formatDistractors, parseDistractors, previewScoreDragText } from "./dragTextModel";
-import { formatDragText, parseDragText, type DragTextSolution } from "../shared/starMarkup";
+import { decodeEntities, formatDragText, parseDragText, type DragTextSolution } from "../shared/starMarkup";
+import { escapeHtml } from "../shared/html";
 import DragTextPlayer from "../players/DragTextPlayer";
 import type { DragTextContent } from "../../../types/h5p";
 
@@ -31,13 +32,15 @@ const TIP_FORBIDDEN = "*\\";
 const DragTextEditor: React.FC<Props> = ({ value, onChange }) => {
   const { t } = useTranslation();
   const [newDistractor, setNewDistractor] = useState("");
-  const text = value.textField ?? "";
+  // A H5P a textField-et htmlspecialchars-szal tárolja (ld. a hivatalos editor/export): a szerkesztő dekódolva
+  // mutatja, és escape-elve menti.
+  const text = useMemo(() => decodeEntities(value.textField ?? ""), [value.textField]);
   const behaviour = value.behaviour ?? {};
   const distractors = useMemo(() => parseDistractors(value.distractors), [value.distractors]);
-  const zones = useMemo(() => blankInners(text).map(parseDragText), [text]);
+  const zones = useMemo(() => blankInners(text).map((inner) => parseDragText(inner, false)), [text]);
   const preview = useMemo(() => dragTextPreview(value), [value]);
 
-  const setText = (textField: string) => onChange({ ...value, textField });
+  const setText = (plain: string) => onChange({ ...value, textField: escapeHtml(plain) });
   const updateZone = (n: number, patch: Partial<DragTextSolution>) =>
     setText(replaceBlank(text, n, formatDragText({ ...zones[n], ...patch }).slice(1, -1)));
   const setBehaviour = (patch: Partial<NonNullable<DragTextContent["behaviour"]>>) =>
@@ -160,6 +163,7 @@ const DragTextEditor: React.FC<Props> = ({ value, onChange }) => {
       {preview.meta.blankCount > 0 && (
         <>
           <Typography variant="caption" sx={{ ...captionSx, mt: 3 }}>{t("h5p.editor.preview")}</Typography>
+          <Typography sx={{ color: retroQuiz.dim, fontFamily: retroQuiz.font, fontSize: "0.75rem", mb: 1 }}>{t("h5p.editor.previewNote")}</Typography>
           <Box sx={{ bgcolor: retroQuiz.bg, p: { xs: 1, sm: 2 } }}>
             <DragTextPlayer
               key={JSON.stringify([preview.content.segments, preview.content.words])}

@@ -5,6 +5,7 @@ import RetroButton from "../../RetroButton";
 import { MissionPlayerActions } from "../../shared/MissionPlayerShell";
 import TaskCard from "../shared/TaskCard";
 import ResultBanner from "../shared/ResultBanner";
+import TipButton from "../shared/TipButton";
 import { retroQuiz } from "../../../theme/retroQuiz";
 import type { BlankFeedback, DragTextContent, H5PAttemptResponse, H5PPlayerProps } from "../../../types/h5p";
 
@@ -89,7 +90,6 @@ const DragTextPlayer: React.FC<H5PPlayerProps<DragTextContent>> = ({ content, me
           type="button"
           onClick={() => clickZone(zone)}
           disabled={locked}
-          title={tip}
           aria-label={word ? t("h5p.player.dropZone", { n: zone + 1, word }) : t("h5p.player.dropZoneEmpty", { n: zone + 1 })}
           data-testid={`h5p-zone-${zone}`}
           data-state={item ? (item.correct ? "correct" : "incorrect") : word ? "filled" : "empty"}
@@ -103,6 +103,7 @@ const DragTextPlayer: React.FC<H5PPlayerProps<DragTextContent>> = ({ content, me
         >
           {word ?? "____"}
         </Box>
+        {tip && !item && <TipButton tip={tip} />}
         {item && (
           <Box component="span" sx={{ color, fontWeight: "bold" }} aria-label={item.correct ? t("h5p.player.correct") : t("h5p.player.wrong")}>
             {item.correct ? "✓" : "✕"}

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Box, Checkbox, FormControlLabel, IconButton, Tooltip, Typography } from "@mui/material";
 import { ArrowDown, ArrowUp, Plus, Trash2, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -9,7 +9,7 @@ import { DraftTextField, StarTextField } from "./StarTextField";
 import { blankInners, replaceBlank, unwrapBlank } from "./starTextModel";
 import { BLANKS_BEHAVIOUR_DEFAULTS, blanksPreview, previewScoreBlanks } from "./blanksModel";
 import { formatBlanks, jsTrim, parseBlanks } from "../shared/starMarkup";
-import { htmlToPlainText, plainTextToHtml } from "../shared/html";
+import { escapeHtml, htmlToPlainText, plainTextToHtml } from "../shared/html";
 import BlanksPlayer from "../players/BlanksPlayer";
 import type { BlanksContent } from "../../../types/h5p";
 
@@ -21,8 +21,8 @@ interface Props {
 const captionSx = { color: "#888", fontFamily: retroQuiz.font, display: "block", mb: 1 } as const;
 const iconSx = { color: retroQuiz.muted } as const;
 
-const toPlains = (questions: string[] | undefined) => (questions?.length ? questions : [""]).map((q) => htmlToPlainText(q ?? ""));
-const toHtml = (plains: string[]) => plains.map(plainTextToHtml);
+const htmlsOf = (questions: string[] | undefined) => (questions?.length ? questions : [""]);
+const toPlains = (questions: string[] | undefined) => htmlsOf(questions).map((q) => htmlToPlainText(q ?? ""));
 
 /**
  * Hézagkitöltés szerkesztő (plans/h5p-design/20-fill-in-the-blanks.md): szövegek listája, kijelölés → „Hézag
@@ -32,32 +32,41 @@ const toHtml = (plains: string[]) => plains.map(plainTextToHtml);
 const BlanksEditor: React.FC<Props> = ({ value, onChange }) => {
   const { t } = useTranslation();
   const [plains, setPlains] = useState<string[]>(() => toPlains(value.questions));
+  /** Amit legutóbb mi adtunk tovább — ha ettől eltér, a tartalom kívülről jött (import, mentés). */
+  const [emitted, setEmitted] = useState<string[] | undefined>(value.questions);
   const behaviour = value.behaviour ?? {};
 
-  // Kívülről érkező tartalom (pl. import) esetén újraszinkronizál.
-  useEffect(() => {
-    if (JSON.stringify(toHtml(plains)) !== JSON.stringify(value.questions ?? [])) {
-      setPlains(toPlains(value.questions));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value.questions]);
+  // Renderelés közbeni igazítás (nem effect): kívülről jött tartalomnál újraszinkronizál.
+  if (value.questions !== emitted) {
+    setEmitted(value.questions);
+    setPlains(toPlains(value.questions));
+  }
 
-  const commit = (next: string[]) => {
-    setPlains(next);
-    onChange({ ...value, questions: toHtml(next) });
+  // A szövegek és a HTML-jük együtt mozognak: a nem módosított kérdés HTML-je (pl. importált lista, félkövér)
+  // érintetlen marad, csak a ténylegesen szerkesztett kérdés alakul át sima szövegből.
+  const commit = (nextPlains: string[], nextHtmls: string[]) => {
+    setPlains(nextPlains);
+    setEmitted(nextHtmls);
+    onChange({ ...value, questions: nextHtmls });
   };
-  const setQuestion = (i: number, text: string) => commit(plains.map((q, j) => (j === i ? text : q)));
+  const htmls = htmlsOf(value.questions);
+  const setQuestion = (i: number, text: string) =>
+    commit(plains.map((q, j) => (j === i ? text : q)), htmls.map((h, j) => (j === i ? plainTextToHtml(text) : h)));
   const move = (i: number, d: -1 | 1) => {
-    const next = [...plains];
-    [next[i], next[i + d]] = [next[i + d], next[i]];
-    commit(next);
+    const swap = <T,>(arr: T[]) => {
+      const next = [...arr];
+      [next[i], next[i + d]] = [next[i + d], next[i]];
+      return next;
+    };
+    commit(swap(plains), swap(htmls));
   };
   const setBehaviour = (patch: Partial<NonNullable<BlanksContent["behaviour"]>>) =>
     onChange({ ...value, behaviour: { ...behaviour, ...patch } });
 
   /** Minden hézag: melyik szövegben, hányadik. */
   const blanks = useMemo(
-    () => plains.flatMap((q, qi) => blankInners(q).map((inner, n) => ({ qi, n, ...parseBlanks(inner) }))),
+    // a parseBlanks HTML-t vár (tagek kiszedése, entitás-dekódolás) — a sima szöveget előbb escape-eljük
+    () => plains.flatMap((q, qi) => blankInners(q).map((inner, n) => ({ qi, n, ...parseBlanks(escapeHtml(inner)) }))),
     [plains],
   );
 
@@ -99,7 +108,7 @@ const BlanksEditor: React.FC<Props> = ({ value, onChange }) => {
             </Tooltip>
             <Tooltip title={t("h5p.editor.removeQuestion")}>
               <span>
-                <IconButton size="small" disabled={plains.length === 1} onClick={() => commit(plains.filter((_, j) => j !== i))} sx={iconSx}>
+                <IconButton size="small" disabled={plains.length === 1} onClick={() => commit(plains.filter((_, j) => j !== i), htmls.filter((_, j) => j !== i))} sx={iconSx}>
                   <Trash2 size={16} />
                 </IconButton>
               </span>
@@ -110,7 +119,7 @@ const BlanksEditor: React.FC<Props> = ({ value, onChange }) => {
       <Box
         component="button"
         type="button"
-        onClick={() => commit([...plains, ""])}
+        onClick={() => commit([...plains, ""], [...htmls, ""])}
         sx={{ display: "flex", alignItems: "center", gap: 1, mb: 3, bgcolor: "transparent", border: `1px dashed ${retroQuiz.control}`,
               color: retroQuiz.muted, fontFamily: retroQuiz.font, px: 2, py: 1, cursor: "pointer" }}
       >
@@ -198,6 +207,7 @@ const BlanksEditor: React.FC<Props> = ({ value, onChange }) => {
       {preview.meta.blankCount > 0 && (
         <>
           <Typography variant="caption" sx={{ ...captionSx, mt: 3 }}>{t("h5p.editor.preview")}</Typography>
+          <Typography sx={{ color: retroQuiz.dim, fontFamily: retroQuiz.font, fontSize: "0.75rem", mb: 1 }}>{t("h5p.editor.previewNote")}</Typography>
           <Box sx={{ bgcolor: retroQuiz.bg, p: { xs: 1, sm: 2 } }}>
             <BlanksPlayer
               key={JSON.stringify(preview.content.segments)}

@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from "react";
-import { Alert, Box, ClickAwayListener, Tooltip } from "@mui/material";
+import { Alert, Box } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import RetroButton from "../../RetroButton";
 import { MissionPlayerActions } from "../../shared/MissionPlayerShell";
 import TaskCard from "../shared/TaskCard";
 import ResultBanner from "../shared/ResultBanner";
+import TipButton from "../shared/TipButton";
 import { renderSafeHtml, slotMarker } from "../shared/html";
 import { retroQuiz } from "../../../theme/retroQuiz";
 import type { BlankFeedback, BlanksContent, BlanksSegment, H5PAttemptResponse, H5PPlayerProps } from "../../../types/h5p";
@@ -26,7 +27,6 @@ interface BlankInputProps {
 
 const BlankInput: React.FC<BlankInputProps> = ({ index, total, value, tip, feedback, disabled, onChange }) => {
   const { t } = useTranslation();
-  const [tipOpen, setTipOpen] = useState(false);
   const color = feedback ? (feedback.correct ? retroQuiz.green : retroQuiz.red) : retroQuiz.control;
   return (
     <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, mx: 0.5, my: 0.25, verticalAlign: "middle", flexWrap: "wrap" }}>
@@ -72,25 +72,7 @@ const BlankInput: React.FC<BlankInputProps> = ({ index, total, value, tip, feedb
           {t("h5p.player.solution", { solution: feedback.solution })}
         </Box>
       )}
-      {tip && !feedback && (
-        <ClickAwayListener onClickAway={() => setTipOpen(false)}>
-          <Tooltip title={tip} open={tipOpen} disableFocusListener disableHoverListener disableTouchListener placement="top" arrow>
-            <Box
-              component="button"
-              type="button"
-              aria-label={t("h5p.player.tip")}
-              aria-expanded={tipOpen}
-              onClick={() => setTipOpen((o) => !o)}
-              sx={{
-                fontFamily: retroQuiz.font, fontSize: "0.8rem", width: 24, height: 24, p: 0, cursor: "pointer",
-                bgcolor: retroQuiz.tagBg, color: retroQuiz.amber, border: `1px solid ${retroQuiz.tagBorder}`, borderRadius: 0,
-              }}
-            >
-              ?
-            </Box>
-          </Tooltip>
-        </ClickAwayListener>
-      )}
+      {tip && !feedback && <TipButton tip={tip} />}
     </Box>
   );
 };

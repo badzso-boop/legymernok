@@ -1,4 +1,5 @@
-import { parseDragText, splitDragText } from "../shared/starMarkup";
+import { decodeEntities, parseDragText, splitDragText } from "../shared/starMarkup";
+import { escapeHtml } from "../shared/html";
 import type { BlankFeedback, DragTextContent, DragTextSegment, H5PAttemptResponse } from "../../../types/h5p";
 
 export const DRAGTEXT_BEHAVIOUR_DEFAULTS = {
@@ -27,7 +28,8 @@ export function parseDistractors(distractors: string | undefined): string[] {
   return splitDragText(distractors ?? "").filter((p) => p.blank && p.text.trim()).map((p) => parseDragText(p.text).text);
 }
 
-export const formatDistractors = (words: string[]) => words.map((w) => `*${w}*`).join(" ");
+/** A szavak escape-elve kerülnek a tartalomba (a H5P htmlspecialchars-szal tárolja a mezőt). */
+export const formatDistractors = (words: string[]) => words.map((w) => `*${escapeHtml(w)}*`).join(" ");
 
 /** Mentés előtti ellenőrzés (a szerver `DragTextScorer.validateContent` párja). */
 export function validateDragText(content: DragTextContent): string | null {
@@ -44,7 +46,7 @@ export function dragTextPreview(content: DragTextContent): { content: DragTextCo
   let index = 0;
   const words: string[] = [];
   const segments = splitDragText(content.textField ?? "").map((p): DragTextSegment => {
-    if (!p.blank) return { type: "text", text: p.text };
+    if (!p.blank) return { type: "text", text: decodeEntities(p.text) };
     const solution = parseDragText(p.text);
     words.push(solution.text);
     return solution.tip ? { type: "blank", index: index++, tip: solution.tip } : { type: "blank", index: index++ };

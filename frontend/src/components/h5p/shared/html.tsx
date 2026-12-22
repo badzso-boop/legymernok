@@ -68,9 +68,11 @@ export function renderSafeHtml(html: string, renderSlot?: SlotRenderer): React.R
 
 /** HTML → sima szöveg (szerkesztőhöz): bekezdések/sortörések sorvégekké. */
 export function htmlToPlainText(html: string): string {
-  const doc = new DOMParser().parseFromString(html.replace(/<br\s*\/?>/gi, "\n"), "text/html");
+  // a listaelemek és belső blokkok is külön sorba kerüljenek (különben a <li>-k egybefolynak)
+  const withBreaks = html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(li|p|div|h[2-4]|blockquote)>/gi, "$&\n");
+  const doc = new DOMParser().parseFromString(withBreaks, "text/html");
   const blocks = Array.from(doc.body.childNodes).map((n) => (n.textContent ?? "").trim()).filter(Boolean);
-  return blocks.join("\n");
+  return blocks.join("\n").split("\n").map((line) => line.trim()).filter(Boolean).join("\n");
 }
 
 /** Sima szöveg HTML-escape-elése (a H5P egyes mezői — pl. igaz/hamis visszajelzés — sima szövegek). */

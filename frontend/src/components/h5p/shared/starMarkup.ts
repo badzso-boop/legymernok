@@ -62,16 +62,19 @@ export const splitDragText = (text: string) => splitStars(text, false);
 /** H5P.trim (a JS `\s` a nem törő szóközt is tartalmazza). */
 export const jsTrim = (s: string) => s.replace(/^\s+|\s+$/g, "");
 
-function decodeEntities(s: string): string {
+export function decodeEntities(s: string): string {
   if (!s.includes("&")) return s;
   const textarea = document.createElement("textarea");
   textarea.innerHTML = s;
   return textarea.value;
 }
 
-/** blanks.js parseSolution. */
+/**
+ * blanks.js parseSolution. Eltérés: minden tag kimarad (az attribútumos is), hogy pl. egy `style="color:red"`
+ * kettőspontja ne vigye a megoldást a tippbe — ld. a backend `StarMarkupParser.parseBlanks`-et.
+ */
 export function parseBlanks(raw: string): BlanksSolution {
-  const content = raw.replace(BLANKS_TAG, "");
+  const content = raw.replace(BLANKS_TAG, "").replace(/<[^>]*>/g, "");
   let tip: string | null = null;
   let solution = content;
   const tipStart = content.indexOf(":");
@@ -87,8 +90,11 @@ export function parseBlanks(raw: string): BlanksSolution {
 
 const rtrim = (s: string) => s.replace(/\s+$/, "");
 
-/** parse-text.js lex. */
-export function parseDragText(raw: string): DragTextSolution {
+/**
+ * parse-text.js lex. `decode`: a mezők HTML-entitásainak dekódolása (a H5P a `textField`-et htmlspecialchars-szal
+ * tárolja, a hivatalos lejátszó HTML-ként szúrja be) — a szerkesztő a már dekódolt szövegen hívja `false`-szal.
+ */
+export function parseDragText(raw: string, decode = true): DragTextSolution {
   let text = raw;
   const take = (re: RegExp): string | null => {
     const m = raw.match(re);
@@ -99,7 +105,8 @@ export function parseDragText(raw: string): DragTextSolution {
   const tip = take(/:([^\\*]+)/);
   const correctFeedback = take(/\\\+([^\\*:]+)/);
   const incorrectFeedback = take(/\\-([^\\*:]+)/);
-  return { text: rtrim(text), tip, correctFeedback, incorrectFeedback };
+  const d = (v: string | null) => (v !== null && decode ? decodeEntities(v) : v);
+  return { text: d(rtrim(text)) ?? "", tip: d(tip), correctFeedback: d(correctFeedback), incorrectFeedback: d(incorrectFeedback) };
 }
 
 /**
