@@ -309,6 +309,15 @@ mvn test -Dtest=MissionServiceTest     # Egy osztály
   új H5P-fájlműveletet írsz, ezt a mintát kövesd.
 - **A tartalomban lévő hivatkozások nincsenek validálva** (al-tartalom `library` mezők, média `path`-ok): a
   lejátszó/szerkesztő ne bízzon bennük (whitelist a regiszter ellen, relatív útvonal a tartalom mappáján belül).
+- **Hivatalos lejátszó (nem natív típusok, PR 6):** a `h5p_libraries` (V15) a telepített library-k; a kódjuk a
+  `<h5p.storage.path>/libraries/<Név-fő.mellék>/` alatt (`H5PLibraryService.install`, csak `h5p:manage_libraries`). Új
+  fő library alapból KIKAPCSOLT. Import nem natív típusra: telepített + engedélyezett fő library és minden (tranzitív)
+  függősége kell. Lejátszás: `meta.fallback` + teljes tartalom → a frontend sandboxolt iframe-je
+  (`public/h5p-player/`, `allow-same-origin` NÉLKÜL — ezt sose kapcsold be, különben a library-kód eléri a JWT-t). A
+  pont a kliens xAPI-jából jön (CLIENT_XAPI, csak korlát-ellenőrzés); 0/0 csak a `NON_SCORED_LIBRARIES` típusoknál.
+- **`/h5p-files/` (nginx, csak olvasható mount):** a library-k ÉS minden H5P-tartalom médiája auth nélkül elérhető
+  annak, aki ismeri a `storageKey` UUID-t (capability URL) — a hivatalos lejátszó `<img>`-je nem küldhet tokent.
+  Titkos médiát ezért ne tegyünk H5P-tartalomba.
 - `h5p:*` jogok: create, edit, edit_any, delete, delete_any, import, export, view_results, manage_libraries —
   kezdetben csak ROLE_ADMIN. Moderátor: külön, egyedi szerepkörként (a `DataInitializer` minden induláskor
   felülírja a beépített szerepkörök jogait).
