@@ -112,6 +112,11 @@ public class BlanksScorer implements H5PScorer {
     }
 
     @Override
+    public int maxScore(JsonNode content) {
+        return blanks(content).size();
+    }
+
+    @Override
     public void validateContent(JsonNode content) {
         List<BlanksSolution> blanks = blanks(content);
         if (blanks.isEmpty()) {

@@ -68,6 +68,14 @@ public interface H5PScorer {
     default void validateContent(JsonNode content) {
     }
 
+    /**
+     * Az elérhető pontszám válasz nélkül is (a kérdéssor a meg nem válaszolt gyermekek maximumát is beszámítja,
+     * mint a hivatalos {@code questionset.js getMaxScore}). Csak a kérdéssor-gyermekként használható típusoknál.
+     */
+    default int maxScore(JsonNode content) {
+        throw new UnsupportedOperationException(machineName() + " nem lehet kérdéssor-gyermek");
+    }
+
     /** Engedi-e a tartalom az újrapróbálást ({@code behaviour.enableRetry}, alapból igen). */
     default boolean retryEnabled(JsonNode content) {
         return content.path("behaviour").path("enableRetry").asBoolean(true);
