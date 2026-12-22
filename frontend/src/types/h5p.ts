@@ -110,6 +110,12 @@ export interface H5PPlayerProps<C extends H5PJson = H5PJson> {
   session?: H5PJson | null;
   onStep?: (step: H5PJson) => Promise<H5PJson>;
   onRestart?: () => void;
+  /**
+   * Kérdéssoron belül: csak az aktív (látható) kérdés teheti a gombjait a közös akció-sávba. Alapból true.
+   */
+  active?: boolean;
+  /** Kérdéssoron belül: a kadét aktuális (még nem ellenőrzött) válasza, vagy null, ha még nem válaszolt. */
+  onAnswerChange?: (answers: H5PJson | null) => void;
 }
 
 /** H5P.SingleChoiceSet (villámkvíz): minden kérdés ELSŐ válasza a helyes (a lejátszó a szervertől kevert sorrendet kap). */
@@ -176,4 +182,51 @@ export interface DragTextContent extends H5PJson {
 export interface BlankFeedback {
   blanks: { index: number; correct: boolean; solution?: string; feedback?: string }[];
   showSolutions: boolean;
+}
+
+/** Kérdéssor egy gyermeke. Lejátszáskor a `params` a gyermek pontozója által megtisztított tartalom + `meta`. */
+export interface QuestionSetChild {
+  library: string;
+  subContentId?: string;
+  params: H5PJson;
+  meta?: H5PJson;
+  metadata?: H5PJson;
+}
+
+export interface OverallFeedbackRange {
+  from?: number;
+  to?: number;
+  feedback?: string;
+}
+
+/** H5P.QuestionSet content.json (a minket érintő mezők). */
+export interface QuestionSetContent extends H5PJson {
+  introPage?: { showIntroPage?: boolean; title?: string; introduction?: string; startButtonText?: string } & H5PJson;
+  questions: QuestionSetChild[];
+  progressType?: "dots" | "textual";
+  passPercentage?: number;
+  disableBackwardsNavigation?: boolean;
+  randomQuestions?: boolean;
+  poolSize?: number;
+  endGame?: {
+    showResultPage?: boolean;
+    showSolutionButton?: boolean;
+    showRetryButton?: boolean;
+    overallFeedback?: OverallFeedbackRange[];
+  } & H5PJson;
+  override?: { checkButton?: boolean; showSolutionButton?: "on" | "off"; retryButton?: "on" | "off" } & H5PJson;
+}
+
+/** Egy kérdéssor-gyermek szerveren zárolt ellenőrzése. */
+export interface QuestionSetChildResult {
+  question?: number;
+  score: number;
+  maxScore: number;
+  passed: boolean;
+  locked: boolean;
+  feedback?: H5PJson;
+}
+
+export interface QuestionSetFeedback {
+  questions: { question: number; library: string; score: number; maxScore: number; answered: boolean }[];
 }

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Alert, Box, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import RetroButton from "../../RetroButton";
@@ -27,7 +27,7 @@ const tileSx = {
  * kitöltött helyre koppintva (kijelölt szó nélkül) a szó visszakerül. Minden elem gomb, így billentyűzetről is
  * kezelhető. A szólistát a szerver keveri, a válasz a szavak SZÖVEGÉT küldi helyenként.
  */
-const DragTextPlayer: React.FC<H5PPlayerProps<DragTextContent>> = ({ content, meta, onSubmit, onComplete, alreadyPassed }) => {
+const DragTextPlayer: React.FC<H5PPlayerProps<DragTextContent>> = ({ content, meta, onSubmit, onComplete, alreadyPassed, active, onAnswerChange }) => {
   const { t } = useTranslation();
   const segments = useMemo(() => content.segments ?? [], [content.segments]);
   const words = useMemo(() => content.words ?? [], [content.words]);
@@ -42,6 +42,10 @@ const DragTextPlayer: React.FC<H5PPlayerProps<DragTextContent>> = ({ content, me
   const [error, setError] = useState<string | null>(null);
   const feedback = result?.feedback as BlankFeedback | null | undefined;
   const locked = !!result || submitting;
+
+  useEffect(() => {
+    onAnswerChange?.(placements.some((w) => w !== null) ? { placements: placements.map((w) => (w === null ? null : words[w])) } : null);
+  }, [placements, words, onAnswerChange]);
 
   const pool = words.map((_, i) => i).filter((i) => !placements.includes(i));
 
@@ -170,6 +174,7 @@ const DragTextPlayer: React.FC<H5PPlayerProps<DragTextContent>> = ({ content, me
       {result && <ResultBanner result={result} />}
       {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
 
+      {active !== false && (
       <MissionPlayerActions>
         {!result && (
           <RetroButton color="green" labelKey="h5p.player.check" onClick={check} disabled={submitting} data-cy="h5p-check-btn" />
@@ -181,6 +186,7 @@ const DragTextPlayer: React.FC<H5PPlayerProps<DragTextContent>> = ({ content, me
           <RetroButton color="yellow" labelKey="h5p.player.next" onClick={onComplete} data-cy="h5p-next-btn" />
         )}
       </MissionPlayerActions>
+      )}
     </Box>
   );
 };

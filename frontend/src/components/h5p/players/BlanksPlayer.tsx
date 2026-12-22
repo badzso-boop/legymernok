@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Alert, Box } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import RetroButton from "../../RetroButton";
@@ -81,7 +81,7 @@ const BlankInput: React.FC<BlankInputProps> = ({ index, total, value, tip, feedb
  * H5P.Blanks natív lejátszó (plans/h5p-design/20-fill-in-the-blanks.md) a QUIZ dizájnjában. A szerver a
  * szöveget megoldás nélküli `segments`-ként küldi; a pontozás (alternatívák, kis/nagybetű, elgépelés) ott van.
  */
-const BlanksPlayer: React.FC<H5PPlayerProps<BlanksContent>> = ({ content, meta, onSubmit, onComplete, alreadyPassed }) => {
+const BlanksPlayer: React.FC<H5PPlayerProps<BlanksContent>> = ({ content, meta, onSubmit, onComplete, alreadyPassed, active, onAnswerChange }) => {
   const { t } = useTranslation();
   const questions = useMemo(() => content.segments ?? [], [content.segments]);
   const tips = useMemo(() => {
@@ -97,6 +97,10 @@ const BlanksPlayer: React.FC<H5PPlayerProps<BlanksContent>> = ({ content, meta, 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const feedback = result?.feedback as BlankFeedback | null | undefined;
+
+  useEffect(() => {
+    onAnswerChange?.(values.some((v) => v.trim()) ? { answers: values } : null);
+  }, [values, onAnswerChange]);
 
   const setValue = (index: number, value: string) =>
     setValues((prev) => prev.map((v, i) => (i === index ? value : v)));
@@ -146,6 +150,7 @@ const BlanksPlayer: React.FC<H5PPlayerProps<BlanksContent>> = ({ content, meta, 
       {result && <ResultBanner result={result} />}
       {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
 
+      {active !== false && (
       <MissionPlayerActions>
         {!result && (
           <RetroButton color="green" labelKey="h5p.player.check" onClick={check} disabled={submitting} data-cy="h5p-check-btn" />
@@ -157,6 +162,7 @@ const BlanksPlayer: React.FC<H5PPlayerProps<BlanksContent>> = ({ content, meta, 
           <RetroButton color="yellow" labelKey="h5p.player.next" onClick={onComplete} data-cy="h5p-next-btn" />
         )}
       </MissionPlayerActions>
+      )}
     </Box>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Alert, Box } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import RetroButton from "../../RetroButton";
@@ -23,7 +23,7 @@ function shuffledIndices(count: number): number[] {
  * A helyességet a szerver dönti el (a tartalomban nincs `correct`); a válasz az EREDETI indexeket
  * küldi, a keverés csak megjelenítés.
  */
-const MultiChoicePlayer: React.FC<H5PPlayerProps<MultiChoiceContent>> = ({ missionId, content, meta, onSubmit, onComplete, alreadyPassed }) => {
+const MultiChoicePlayer: React.FC<H5PPlayerProps<MultiChoiceContent>> = ({ missionId, content, meta, onSubmit, onComplete, alreadyPassed, active, onAnswerChange }) => {
   const { t } = useTranslation();
   const answers = useMemo(() => content.answers ?? [], [content.answers]);
   const singleAnswer = meta.singleAnswer === true;
@@ -39,6 +39,10 @@ const MultiChoicePlayer: React.FC<H5PPlayerProps<MultiChoiceContent>> = ({ missi
   const [error, setError] = useState<string | null>(null);
 
   const feedback = result?.feedback as MultiChoiceFeedback | null | undefined;
+
+  useEffect(() => {
+    onAnswerChange?.(selected.length ? { selected: [...selected].sort((a, b) => a - b) } : null);
+  }, [selected, onAnswerChange]);
 
   const toggle = (index: number) => {
     if (result) return;
@@ -97,6 +101,7 @@ const MultiChoicePlayer: React.FC<H5PPlayerProps<MultiChoiceContent>> = ({ missi
       {result && <ResultBanner result={result} />}
       {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
 
+      {active !== false && (
       <MissionPlayerActions>
         {!result && (
           <RetroButton color="green" labelKey="h5p.player.check" onClick={check} disabled={submitting} data-cy="h5p-check-btn" />
@@ -108,6 +113,7 @@ const MultiChoicePlayer: React.FC<H5PPlayerProps<MultiChoiceContent>> = ({ missi
           <RetroButton color="yellow" labelKey="h5p.player.next" onClick={onComplete} data-cy="h5p-next-btn" />
         )}
       </MissionPlayerActions>
+      )}
     </Box>
   );
 };
