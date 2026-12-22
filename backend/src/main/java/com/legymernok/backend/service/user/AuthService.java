@@ -9,6 +9,7 @@ import com.legymernok.backend.dto.user.UpdateThemePreferenceRequest;
 import com.legymernok.backend.exception.*;
 import com.legymernok.backend.integration.GiteaService;
 import com.legymernok.backend.model.audience.Audience;
+import com.legymernok.backend.model.auth.Permission;
 import com.legymernok.backend.model.auth.Role;
 import com.legymernok.backend.model.cadet.Cadet;
 import com.legymernok.backend.model.cadet.GuardianConsentPolicy;
@@ -133,6 +134,11 @@ public class AuthService {
                 // A role objektumok neveit szedjük ki (pl. "ROLE_ADMIN")
                 .roles(cadet.getRoles().stream()
                         .map(Role::getName)
+                        .collect(Collectors.toSet()))
+                // A frontend jogosultság-alapú felületeihez (pl. "mission:create") — a JWT "roles" claimje is tartalmazza
+                .permissions(cadet.getRoles().stream()
+                        .flatMap(role -> role.getPermissions().stream())
+                        .map(Permission::getName)
                         .collect(Collectors.toSet()))
                 .giteaUserId(cadet.getGiteaUserId())
                 .themePreference(cadet.getThemePreference())
