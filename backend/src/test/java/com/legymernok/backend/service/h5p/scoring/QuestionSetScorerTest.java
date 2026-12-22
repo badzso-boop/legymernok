@@ -131,6 +131,47 @@ class QuestionSetScorerTest {
     }
 
     @Test
+    void lockedChild_doesNotRevealSolutions_whileTheWholeSetCanBeRetried() throws Exception {
+        // a gyermek nem próbálható újra, de a kérdéssor igen (alap): a megoldás nem látszhat, különben
+        // újrakezdéssel ingyen 100% lenne
+        JsonNode c = content("\"override\":{\"retryButton\":\"off\"}", BLANKS);
+        JsonNode result = scorer.checkStep(c, scorer.newSessionState(c), step(0, "{\"answers\":[\"x\",\"y\"]}"));
+        assertThat(result.path("feedback").path("showSolutions").asBoolean()).isFalse();
+        assertThat(om.writeValueAsString(result)).doesNotContain("secreta").doesNotContain("secretb");
+
+        // ha a kérdéssor sem próbálható újra, ez a végleges kitöltés: a megoldás mutatható
+        JsonNode finalOnly = content("\"override\":{\"retryButton\":\"off\"},\"endGame\":{\"showRetryButton\":false}", BLANKS);
+        JsonNode revealed = scorer.checkStep(finalOnly, scorer.newSessionState(finalOnly), step(0, "{\"answers\":[\"x\",\"y\"]}"));
+        assertThat(revealed.path("feedback").path("showSolutions").asBoolean()).isTrue();
+    }
+
+    @Test
+    void clear_removesARetryableResult_soItCountsZero_butNotALockedOne() throws Exception {
+        JsonNode c = content("", MC, TF);
+        ObjectNode state = scorer.newSessionState(c);
+        scorer.checkStep(c, state, step(0, "{\"selected\":[0]}"));
+        scorer.checkStep(c, state, om.readTree("{\"question\":0,\"clear\":true}"));
+        assertThat(scorer.scoreSession(c, state).score()).isZero();
+
+        JsonNode locked = content("\"override\":{\"retryButton\":\"off\"}", MC);
+        ObjectNode s2 = scorer.newSessionState(locked);
+        scorer.checkStep(locked, s2, step(0, "{\"selected\":[0]}"));
+        assertThrows(InvalidRequestException.class, () -> scorer.checkStep(locked, s2, om.readTree("{\"question\":0,\"clear\":true}")));
+    }
+
+    @Test
+    void checkButtonOff_hidesScoresAndFeedbackUntilTheEnd() throws Exception {
+        JsonNode c = content("\"override\":{\"checkButton\":false}", MC, TF);
+        ObjectNode state = scorer.newSessionState(c);
+        JsonNode result = scorer.checkStep(c, state, step(0, "{\"selected\":[1]}"));
+        assertThat(result.has("score")).isFalse();
+        assertThat(result.has("feedback")).isFalse();
+        assertThat(result.path("hidden").asBoolean()).isTrue();
+        assertThat(scorer.sessionView(c, state).path("results").get(0).has("score")).isFalse();
+        assertThat(scorer.scoreSession(c, state).maxScore()).isEqualTo(2);
+    }
+
+    @Test
     void sessionView_hasResultsWithoutStoredAnswers() throws Exception {
         JsonNode c = content("", MC, TF);
         ObjectNode state = scorer.newSessionState(c);

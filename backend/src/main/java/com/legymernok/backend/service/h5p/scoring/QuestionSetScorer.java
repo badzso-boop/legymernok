@@ -30,7 +30,8 @@ import java.util.stream.Collectors;
  * Lépésenként (munkamenetben) pontoz: minden gyermek ellenőrzése egy lépés, amit a gyermek saját pontozója értékel
  * ki; újrapróbálás nélküli gyermeknél az eredmény zárolva. A gyermek-típusok: a natív, pontozóval rendelkező
  * kérdés-típusok (a többi — pl. DragQuestion, Essay — a hivatalos lejátszóval jön, ld. a terv 6. lépését).
- * {@code override.checkButton = false} (csak a végén ellenőrzés) még nincs támogatva: a gyermekek ellenőrizhetők.
+ * {@code override.checkButton = false} (csak a végén ellenőrzés): a lépés válasza és a munkamenet-nézet nem árul el
+ * pontot/visszajelzést (a lejátszó a gyermek gombjait el is rejti), az eredmény csak a befejezéskor látszik.
  */
 @Component
 public class QuestionSetScorer implements H5PScorer {
@@ -110,12 +111,18 @@ public class QuestionSetScorer implements H5PScorer {
         return objectMapper.createObjectNode().put("questionCount", poolSize > 0 ? Math.min(poolSize, count) : count);
     }
 
-    /** Lépés: {@code {"question": <pozíció a munkamenet sorrendjében>, "answers": <a gyermek válasza>}}. */
+    /**
+     * Lépés: {@code {"question": <pozíció a munkamenet sorrendjében>, "answers": <a gyermek válasza>}}, vagy
+     * {@code {"question": n, "clear": true}} — a gyermek újrapróbálás után üresen maradt, így 0 pontot ér (mint a
+     * hivatalos lejátszóban); csak újrapróbálható gyermeknél.
+     */
     @Override
     public ObjectNode checkStep(JsonNode content, ObjectNode sessionState, JsonNode step) {
         List<Integer> order = order(sessionState);
         JsonNode position = step.path("question");
-        if (!position.isInt() || position.asInt() < 0 || position.asInt() >= order.size() || !step.path("answers").isObject()) {
+        boolean clear = step.path("clear").asBoolean(false);
+        if (!position.isInt() || position.asInt() < 0 || position.asInt() >= order.size()
+                || (!clear && !step.path("answers").isObject())) {
             throw new InvalidRequestException("Érvénytelen válasz.");
         }
         int pos = position.asInt();
@@ -127,7 +134,14 @@ public class QuestionSetScorer implements H5PScorer {
         if (results.has(String.valueOf(pos)) && !childRetry) {
             throw new InvalidRequestException("Ezt a kérdést már ellenőrizted.");
         }
-        ScoreResult result = scorer.score(params, step.path("answers"), !childRetry);
+        if (clear) {
+            results.remove(String.valueOf(pos));
+            return objectMapper.createObjectNode().put("question", pos).put("cleared", true);
+        }
+        // A megoldás csak végleges kitöltésnél látszhat: ha a gyermek nem próbálható újra, de a kérdéssor igen,
+        // a teljes sor újrakezdésével a felfedett megoldás ingyen 100%-ot adna.
+        boolean reveal = !childRetry && !retryEnabled(content);
+        ScoreResult result = scorer.score(params, step.path("answers"), reveal);
         ObjectNode stored = results.putObject(String.valueOf(pos))
                 .put("score", result.score())
                 .put("maxScore", result.maxScore())
@@ -135,8 +149,7 @@ public class QuestionSetScorer implements H5PScorer {
                 .put("locked", !childRetry);
         stored.set("answers", result.normalizedAnswers());
         stored.set("feedback", result.feedback());
-        ObjectNode response = stored.deepCopy();
-        response.remove("answers");
+        ObjectNode response = clientView(content, stored);
         response.put("question", pos);
         return response;
     }
@@ -151,9 +164,7 @@ public class QuestionSetScorer implements H5PScorer {
             if (result == null) {
                 results.addNull();
             } else {
-                ObjectNode item = result.deepCopy();
-                item.remove("answers");
-                results.add(item);
+                results.add(clientView(content, result));
             }
         }
         return view;
@@ -208,6 +219,20 @@ public class QuestionSetScorer implements H5PScorer {
         if (content.path("poolSize").asInt(0) < 0) {
             throw new InvalidRequestException("A kérdésbank mérete nem lehet negatív.");
         }
+    }
+
+    /** Egy tárolt gyermek-eredmény a kliensnek: a válasz nélkül; csak-a-végén-ellenőrzésnél pont és visszajelzés nélkül. */
+    private static ObjectNode clientView(JsonNode content, JsonNode stored) {
+        ObjectNode view = stored.deepCopy();
+        view.remove("answers");
+        if (!content.path("override").path("checkButton").asBoolean(true)) {
+            view.remove("score");
+            view.remove("maxScore");
+            view.remove("passed");
+            view.remove("feedback");
+            view.put("hidden", true);
+        }
+        return view;
     }
 
     /** {@code "H5P.MultiChoice 1.16"} → {@code H5P.MultiChoice}. */
