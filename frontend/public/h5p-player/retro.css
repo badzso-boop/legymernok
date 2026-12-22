@@ -1,0 +1,13 @@
+/*
+ * Retro (QUIZ-) stílus a hivatalos H5P-tartalmakhoz — a frame-be töltött customCss. Csak a közös H5P-elemeket
+ * igazítja (háttér, betű, gombok); a típusok saját layoutja marad.
+ */
+html, body, .h5p-content { background: #000 !important; color: #fff; font-family: monospace !important; }
+.h5p-content { border: 0 !important; }
+.h5p-joubelui-button, .h5p-question-buttons .h5p-joubelui-button {
+  background: #0a0a0a !important; color: #ffb000 !important; border: 2px solid #ffb000 !important;
+  border-radius: 0 !important; font-family: monospace !important; box-shadow: none !important; text-shadow: none !important;
+}
+.h5p-joubelui-button:hover { background: rgba(255, 255, 255, 0.05) !important; }
+.h5p-question-feedback, .h5p-question-scorebar-container { color: #fff; }
+.h5p-joubelui-score-bar-visuals { color: #32cd32; }

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>H5P</title>
+  <link rel="stylesheet" href="/h5p-player/player.css" />
+</head>
+<body>
+  <!--
+    A hivatalos H5P-lejátszó a LégyMérnök sandboxolt iframe-jében (allow-same-origin NÉLKÜL, így átlátszatlan
+    originben fut, a fő oldal localStorage-át/JWT-jét nem éri el). A tartalmat a szülő küldi postMessage-dzsel.
+  -->
+  <div id="h5p-container"></div>
+  <script src="/h5p-player/standalone/main.bundle.js"></script>
+  <script src="/h5p-player/player.js"></script>
+</body>
+</html>
