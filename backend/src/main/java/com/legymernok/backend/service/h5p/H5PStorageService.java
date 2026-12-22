@@ -99,6 +99,91 @@ public class H5PStorageService {
         return root.resolve("content").resolve(storageKey.toString());
     }
 
+    // ── Telepített hivatalos library-k: <root>/libraries/<Név-fő.mellék>/ (V15, H5PLibraryService) ──
+
+    /** Új, üres staging-mappa a library-telepítéshez (a végleges helyére {@link #installLibrary} viszi). */
+    public Path createLibraryStaging() {
+        try {
+            Path staging = root.resolve("libraries-staging").resolve(UUID.randomUUID().toString());
+            Files.createDirectories(staging);
+            return staging;
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to create H5P library staging directory", e);
+        }
+    }
+
+    /** Egy staging-beli fájl írása, a megadott mappán belül maradva; legfeljebb {@code maxBytes}. */
+    public long writeStaged(Path staging, String relativePath, InputStream in, long maxBytes) {
+        Path dest = resolveInside(staging, relativePath);
+        try {
+            Files.createDirectories(dest.getParent());
+            try (OutputStream out = Files.newOutputStream(dest, StandardOpenOption.CREATE_NEW)) {
+                return copyLimited(in, out, maxBytes);
+            }
+        } catch (FileAlreadyExistsException e) {
+            throw new InvalidRequestException("Ütköző fájlnevek a H5P-csomagban.");
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to stage H5P library file", e);
+        }
+    }
+
+    /** Egy staging-beli fájl beolvasása (pl. {@code library.json}), legfeljebb {@code maxBytes}. */
+    public java.util.Optional<byte[]> readStagedFile(Path staging, String relativePath, long maxBytes) {
+        Path file = resolveInside(staging, relativePath);
+        try {
+            if (!Files.isRegularFile(file)) return java.util.Optional.empty();
+            if (Files.size(file) > maxBytes) throw new InvalidRequestException("Túl nagy fájl: " + relativePath);
+            return java.util.Optional.of(Files.readAllBytes(file));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to read staged H5P file", e);
+        }
+    }
+
+    /** A staging egy library-mappáját a végleges helyére teszi (a régi, azonos fő.mellék verziót lecseréli). */
+    public void installLibrary(Path stagedFolder, String folderName) {
+        Path target = resolveInside(root.resolve("libraries"), folderName);
+        try {
+            Files.createDirectories(target.getParent());
+            Path old = null;
+            if (Files.exists(target)) {
+                old = target.resolveSibling(folderName + ".old-" + UUID.randomUUID());
+                Files.move(target, old);
+            }
+            Files.move(stagedFolder, target);
+            if (old != null) {
+                deleteRecursively(old);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to install H5P library " + folderName, e);
+        }
+    }
+
+    /** Egy telepített library {@code library.json}-ja (függőség-ellenőrzéshez), ha van. */
+    public java.util.Optional<byte[]> readLibraryJson(String folderName) {
+        Path file = resolveInside(root.resolve("libraries"), folderName + "/library.json");
+        try {
+            return Files.isRegularFile(file) ? java.util.Optional.of(Files.readAllBytes(file)) : java.util.Optional.empty();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to read library.json of " + folderName, e);
+        }
+    }
+
+    /** Best effort: a hiba csak logolódik. */
+    public void deleteRecursively(Path dir) {
+        try {
+            if (!Files.exists(dir)) {
+                return;
+            }
+            try (Stream<Path> paths = Files.walk(dir)) {
+                for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.delete(path);
+                }
+            }
+        } catch (IOException e) {
+            log.warn("Failed to delete H5P directory {}: {}", dir, e.getMessage());
+        }
+    }
+
     private static Path resolveInside(Path base, String relativePath) {
         Path resolved = base.resolve(relativePath).normalize();
         if (!resolved.startsWith(base) || resolved.equals(base)) {
