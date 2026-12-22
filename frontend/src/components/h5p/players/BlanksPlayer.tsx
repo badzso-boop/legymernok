@@ -54,7 +54,9 @@ const BlankInput: React.FC<BlankInputProps> = ({ index, total, value, tip, feedb
           borderRadius: 0,
           px: 1,
           py: 0.25,
-          width: `${Math.max(6, Math.min(20, value.length + 2))}ch`,
+          // a ch-alapú szélességhez a vízszintes padding és a keret is hozzájön
+          width: `calc(${Math.max(6, Math.min(24, value.length + 1))}ch + 24px)`,
+          maxWidth: "100%",
           outline: "none",
           "&:focus": { borderColor: retroQuiz.amber },
           "&:disabled": { opacity: 1 },
