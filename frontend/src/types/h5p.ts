@@ -230,3 +230,29 @@ export interface QuestionSetChildResult {
 export interface QuestionSetFeedback {
   questions: { question: number; library: string; score: number; maxScore: number; answered: boolean }[];
 }
+
+/** Telepített hivatalos H5P-library (admin, h5p:manage_libraries). */
+export interface H5PLibrary {
+  id: string;
+  machineName: string;
+  majorVersion: number;
+  minorVersion: number;
+  patchVersion: number;
+  title: string;
+  /** Futtatható fő tartalomtípus (nem csak függőség). */
+  runnable: boolean;
+  enabled: boolean;
+  updatedAt: string | null;
+  /** Csak telepítés válaszában: INSTALLED | UPDATED | UNCHANGED. */
+  action?: string | null;
+}
+
+/** A hivatalos lejátszóval futó tartalom `meta`-ja (H5PPlayService.fallbackPlay). */
+export interface H5PFallbackMeta extends H5PJson {
+  fallback: true;
+  h5pJson: H5PJson;
+  contentPath: string;
+  librariesPath: string;
+  /** Pont nélküli (bemutató) típus: a „Megnéztem” teljesít. */
+  nonScored?: boolean;
+}

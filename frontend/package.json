@@ -4,7 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/copy-h5p-standalone.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/copy-h5p-standalone.mjs",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
@@ -30,6 +32,7 @@
     "@xyflow/react": "^12.11.3",
     "axios": "^1.13.2",
     "framer-motion": "^12.29.0",
+    "h5p-standalone": "3.8.2",
     "i18next": "^25.7.3",
     "jwt-decode": "^4.0.0",
     "lucide-react": "^0.562.0",

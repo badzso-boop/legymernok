@@ -35,6 +35,7 @@ import type {
   H5PAttemptResponse,
   H5PContentResponse,
   H5PJson,
+  H5PLibrary,
   H5PPlayResponse,
   SaveH5PContentRequest,
 } from "../types/h5p";
@@ -648,6 +649,27 @@ export const h5pApi = {
 
   exportPackage: async (missionId: string): Promise<Blob> => {
     const response = await apiClient.get<Blob>(`/h5p/missions/${missionId}/export`, { responseType: "blob" });
+    return response.data;
+  },
+
+  /** Telepített hivatalos H5P-library-k (h5p:manage_libraries). */
+  listLibraries: async (): Promise<H5PLibrary[]> => {
+    const response = await apiClient.get<H5PLibrary[]>(`/h5p/libraries`);
+    return response.data;
+  },
+
+  /** Egy .h5p csomag library-inak telepítése (futtatható kód — csak h5p:manage_libraries). */
+  installLibraries: async (file: File): Promise<H5PLibrary[]> => {
+    const form = new FormData();
+    form.append("file", file);
+    const response = await apiClient.post<H5PLibrary[]>(`/h5p/libraries`, form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return response.data;
+  },
+
+  setLibraryEnabled: async (id: string, enabled: boolean): Promise<H5PLibrary> => {
+    const response = await apiClient.patch<H5PLibrary>(`/h5p/libraries/${id}`, { enabled });
     return response.data;
   },
 };

@@ -34,6 +34,7 @@ import MissionList from "../pages/admin/missions/MissionList";
 import RoleList from "../pages/admin/roles/RoleList";
 import PermissionList from "../pages/admin/permissions/PermissionList";
 import FeatureFlagList from "../pages/admin/feature-flags/FeatureFlagList";
+import H5PLibraryList from "../pages/admin/h5p-libraries/H5PLibraryList";
 import RoleEdit from "../pages/admin/roles/RoleEdit";
 import LogList from "../pages/admin/adminlogs/LogList";
 import MissionEditorPage from "../pages/mission-editor/MissionEditorPage";
@@ -388,6 +389,10 @@ export const router = createHashRouter([
       {
         path: "feature-flags",
         element: <FeatureFlagList />,
+      },
+      {
+        path: "h5p-libraries",
+        element: <H5PLibraryList />,
       },
       {
         path: "logs",

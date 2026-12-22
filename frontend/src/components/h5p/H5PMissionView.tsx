@@ -6,6 +6,7 @@ import { MissionPlayerHeaderPortal } from "../shared/MissionPlayerShell";
 import { retroQuiz } from "../../theme/retroQuiz";
 import type { H5PJson, H5PPlayResponse } from "../../types/h5p";
 import { nativePlayers } from "./players";
+import FallbackH5PPlayer from "./players/FallbackH5PPlayer";
 
 interface H5PMissionViewProps {
   missionId: string;
@@ -57,7 +58,8 @@ const H5PMissionView: React.FC<H5PMissionViewProps> = ({ missionId, onComplete }
     );
   }
 
-  const Player = nativePlayers[data.mainLibrary];
+  // Natív lejátszó, ha van; különben a hivatalos H5P-lejátszó (telepített library-val, sandboxolt iframe-ben).
+  const Player = nativePlayers[data.mainLibrary] ?? (data.meta?.fallback === true ? FallbackH5PPlayer : undefined);
   return (
     <Box sx={{ width: "100%", bgcolor: retroQuiz.bg, color: retroQuiz.text, p: { xs: 2, sm: 4 }, pt: { xs: 4, sm: 5 } }}>
       <MissionPlayerHeaderPortal title={data.title} />

@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class H5PPackageServiceTest {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final H5PPackageService service = new H5PPackageService(objectMapper, new H5PNativeTypeRegistry());
+    private final H5PPackageService service = new H5PPackageService(objectMapper);
 
     private final Map<String, byte[]> written = new java.util.LinkedHashMap<>();
 
@@ -55,20 +55,30 @@ class H5PPackageServiceTest {
     }
 
     @Test
-    void parse_unsupportedMainLibrary_isRejected() {
+    void parse_nonNativeMainLibrary_isParsed_theCallerDecidesIfItIsSupported() {
+        // a támogatottságot (natív vagy telepített library) a H5PContentService.requireSupported dönti el
         Map<String, byte[]> entries = validMultiChoiceEntries();
         entries.put("h5p.json", """
                 {"title":"Memória","mainLibrary":"H5P.MemoryGame",
                  "preloadedDependencies":[{"machineName":"H5P.MemoryGame","majorVersion":1,"minorVersion":3}]}
                 """.getBytes(StandardCharsets.UTF_8));
-        assertThrows(InvalidRequestException.class, () -> parse(entries));
+        H5PPackageService.ParsedPackage parsed = parse(entries);
+        assertThat(parsed.mainLibrary()).isEqualTo("H5P.MemoryGame");
+        assertThat(parsed.majorVersion()).isEqualTo(1);
+        assertThat(parsed.minorVersion()).isEqualTo(3);
     }
 
     @Test
-    void parse_unsupportedMajorVersion_isRejected() {
+    void parse_versionsAsStrings_likeH5pOrgExports() {
         Map<String, byte[]> entries = validMultiChoiceEntries();
         entries.put("h5p.json", H5PTestPackages.MC_H5P_JSON.replace("\"majorVersion\":1,\"minorVersion\":16",
-                "\"majorVersion\":2,\"minorVersion\":0").getBytes(StandardCharsets.UTF_8));
+                "\"majorVersion\":\"1\",\"minorVersion\":\"16\"").getBytes(StandardCharsets.UTF_8));
+        H5PPackageService.ParsedPackage parsed = parse(entries);
+        assertThat(parsed.majorVersion()).isEqualTo(1);
+        assertThat(parsed.minorVersion()).isEqualTo(16);
+
+        entries.put("h5p.json", H5PTestPackages.MC_H5P_JSON.replace("\"majorVersion\":1", "\"majorVersion\":\"x\"")
+                .getBytes(StandardCharsets.UTF_8));
         assertThrows(InvalidRequestException.class, () -> parse(entries));
     }
 

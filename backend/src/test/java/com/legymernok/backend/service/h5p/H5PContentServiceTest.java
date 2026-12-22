@@ -54,6 +54,7 @@ class H5PContentServiceTest {
     @Mock private H5PContentRepository contentRepository;
     @Mock private MissionRepository missionRepository;
     @Mock private CadetRepository cadetRepository;
+    @Mock private H5PLibraryService libraryService;
     @Mock private com.legymernok.backend.repository.h5p.H5PSessionRepository sessionRepository;
     @TempDir Path storageRoot;
 
@@ -87,10 +88,11 @@ class H5PContentServiceTest {
         H5PNativeTypeRegistry registry = new H5PNativeTypeRegistry();
         storageService = new H5PStorageService(storageRoot.toString());
         service = new H5PContentService(contentRepository, missionRepository, cadetRepository,
-                new H5PPackageService(objectMapper, registry), storageService, registry, objectMapper,
+                new H5PPackageService(objectMapper), storageService, registry, objectMapper,
                 new TransactionTemplate(txManager), sessionRepository,
                 new com.legymernok.backend.service.h5p.scoring.H5PScorerRegistry(java.util.List.of(
-                        new com.legymernok.backend.service.h5p.scoring.SingleChoiceSetScorer(objectMapper))));
+                        new com.legymernok.backend.service.h5p.scoring.SingleChoiceSetScorer(objectMapper))),
+                libraryService);
 
         owner = cadet("owner");
         other = cadet("other");
@@ -192,6 +194,55 @@ class H5PContentServiceTest {
 
         assertThat(storageService.listContentFiles(oldKey)).containsExactly("old.png");
         assertThat(contentDirCount()).isEqualTo(1);
+    }
+
+    private static java.util.Map<String, byte[]> memoryGameEntries() {
+        java.util.Map<String, byte[]> entries = validMultiChoiceEntries();
+        entries.put("h5p.json", ("{\"title\":\"Memória\",\"mainLibrary\":\"H5P.MemoryGame\",\"preloadedDependencies\":"
+                + "[{\"machineName\":\"H5P.MemoryGame\",\"majorVersion\":1,\"minorVersion\":3}]}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return entries;
+    }
+
+    @Test
+    void importPackage_nonNativeType_requiresAnInstalledEnabledLibrary() throws Exception {
+        loginAs(owner, "h5p:import", "h5p:edit");
+        doThrow(new InvalidRequestException("Ez a H5P-típus nincs telepítve: H5P.MemoryGame 1.3"))
+                .when(libraryService).requirePlayable(eq("H5P.MemoryGame"), eq(1), eq(3), any());
+
+        assertThrows(InvalidRequestException.class,
+                () -> service.importPackage(mission.getId(), new ByteArrayInputStream(zip(memoryGameEntries()))));
+        assertThat(contentDirCount()).isZero();
+        verify(contentRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void importPackage_nonNativeType_withInstalledLibrary_isImported() throws Exception {
+        loginAs(owner, "h5p:import", "h5p:edit");
+        when(contentRepository.findByMissionIdForUpdate(mission.getId())).thenReturn(Optional.empty());
+
+        H5PContentResponse response = service.importPackage(mission.getId(), new ByteArrayInputStream(zip(memoryGameEntries())));
+
+        assertThat(response.getMainLibrary()).isEqualTo("H5P.MemoryGame");
+        verify(libraryService).requirePlayable(eq("H5P.MemoryGame"), eq(1), eq(3), any());
+    }
+
+    @Test
+    void importPackage_nativeMachineNameWithOtherMajor_isRejectedEvenIfALibraryExists() throws Exception {
+        loginAs(owner, "h5p:import", "h5p:edit");
+        java.util.Map<String, byte[]> entries = validMultiChoiceEntries();
+        entries.put("h5p.json", H5PTestPackages.MC_H5P_JSON.replace("\"majorVersion\":1,\"minorVersion\":16",
+                "\"majorVersion\":2,\"minorVersion\":0").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertThrows(InvalidRequestException.class,
+                () -> service.importPackage(mission.getId(), new ByteArrayInputStream(zip(entries))));
+        verify(libraryService, never()).requirePlayable(any(), anyInt(), anyInt(), any());
+    }
+
+    @Test
+    void importPackage_nativeType_doesNotNeedALibrary() {
+        loginAs(owner, "h5p:import", "h5p:edit");
+        when(contentRepository.findByMissionIdForUpdate(mission.getId())).thenReturn(Optional.empty());
+        service.importPackage(mission.getId(), validPackage());
+        verify(libraryService, never()).requirePlayable(any(), anyInt(), anyInt(), any());
     }
 
     @Test
@@ -312,7 +363,7 @@ class H5PContentServiceTest {
 
         assertThat(exported.filename()).isEqualTo("mission-" + mission.getId() + ".h5p");
         java.util.Map<String, byte[]> media = new java.util.HashMap<>();
-        new H5PPackageService(objectMapper, new H5PNativeTypeRegistry())
+        new H5PPackageService(objectMapper)
                 .parse(new ByteArrayInputStream(out.toByteArray()), H5PTestPackages.memorySink(media));
         assertThat(media.get("images/rocket.png")).containsExactly(7);
     }

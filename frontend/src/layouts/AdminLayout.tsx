@@ -27,6 +27,7 @@ import {
   Terminal as TerminalIcon,
   ToggleOn as ToggleOnIcon,
   Hub as HubIcon,
+  Extension as ExtensionIcon,
 } from "@mui/icons-material";
 import { useAuth } from "../context/AuthContext";
 import { useTranslation } from "react-i18next";
@@ -41,6 +42,7 @@ const menuItems = [
   { text: "roles", icon: <SecurityIcon />, path: "/admin/roles" },
   { text: "permissions", icon: <PermissionIcon />, path: "/admin/permissions" },
   { text: "featureFlags", icon: <ToggleOnIcon />, path: "/admin/feature-flags" },
+  { text: "h5pLibraries.menu", icon: <ExtensionIcon />, path: "/admin/h5p-libraries" },
   { text: "logsTitle", icon: <TerminalIcon />, path: "/admin/logs" },
 ];
 

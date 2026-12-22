@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Generált: a h5p-standalone dist másolata (scripts/copy-h5p-standalone.mjs)
+public/h5p-player/standalone/

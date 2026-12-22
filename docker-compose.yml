@@ -158,6 +158,10 @@ services:
     restart: always
     ports:
       - "3000:80" # Web UI: http://localhost:3000
+    volumes:
+      # A hivatalos H5P-lejátszó a telepített library-kat és a tartalmak médiáját közvetlenül innen kapja
+      # (nginx /h5p-files/) — CSAK OLVASHATÓ: írni csak a backend írhat (library-telepítés, import).
+      - h5p_data:/data/h5p:ro
     depends_on:
       - backend
     networks:
