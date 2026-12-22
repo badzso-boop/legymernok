@@ -22,4 +22,18 @@ public interface CadetMissionRepository extends JpaRepository<CadetMission, UUID
     /** Star System-enként hány egyedi kadét indított el legalább egy standalone missziót — admin dashboard. */
     @Query("SELECT cm.mission.starSystem.id, COUNT(DISTINCT cm.cadet.id) FROM CadetMission cm GROUP BY cm.mission.starSystem.id")
     List<Object[]> countDistinctCadetsByStarSystem();
+
+    /**
+     * Teljesítettre állítja a kadét misszióját (létrehozza, ha még nincs) — egyetlen atomikus
+     * utasítással, hogy két párhuzamos sikeres beküldés se ütközzön a (cadet_id, mission_id) egyediségen.
+     */
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query(nativeQuery = true, value = """
+            INSERT INTO cadet_missions (id, cadet_id, mission_id, status, started_at, completed_at, last_updated_at)
+            VALUES (gen_random_uuid(), :cadetId, :missionId, 'COMPLETED', now(), now(), now())
+            ON CONFLICT (cadet_id, mission_id)
+            DO UPDATE SET status = 'COMPLETED', completed_at = COALESCE(cadet_missions.completed_at, now())
+            """)
+    void upsertCompleted(@org.springframework.data.repository.query.Param("cadetId") UUID cadetId,
+                         @org.springframework.data.repository.query.Param("missionId") UUID missionId);
 }

@@ -5,5 +5,6 @@ public enum MissionType {
     CIRCUIT_SIMULATION,
     QUIZ,
     CONTENT,
-    FILL_IN_BLANK
+    FILL_IN_BLANK,
+    H5P
 }
