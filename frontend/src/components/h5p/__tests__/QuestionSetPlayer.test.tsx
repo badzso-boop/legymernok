@@ -54,6 +54,8 @@ describe("QuestionSetPlayer", () => {
     fireEvent.click(btn("h5p.player.check"));
     await waitFor(() => expect(onStep).toHaveBeenCalledWith({ question: 1, answers: { answer: true } }));
     await waitFor(() => expect(screen.getByTestId("h5p-qs-dot-1")).toHaveAttribute("data-state", "correct"));
+    // kérdéssoron belül a gyermek eredménysávja kérdés-szintű feliratot ír, nem „küldetés teljesítve”-t
+    expect(screen.getByTestId("h5p-result")).toHaveTextContent("h5p.player.questionCorrect");
 
     fireEvent.click(btn("h5p.player.finish"));
     await waitFor(() => expect(onStep).toHaveBeenCalledWith({ question: 0, answers: { selected: [0] } }));

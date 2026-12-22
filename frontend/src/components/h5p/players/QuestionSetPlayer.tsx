@@ -3,7 +3,7 @@ import { Alert, Box, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import RetroButton from "../../RetroButton";
 import { MissionPlayerActions } from "../../shared/MissionPlayerShell";
-import ResultBanner from "../shared/ResultBanner";
+import ResultBanner, { ResultBannerVariant } from "../shared/ResultBanner";
 import H5PRichText from "../shared/H5PRichText";
 import { retroQuiz } from "../../../theme/retroQuiz";
 import { childPlayers } from "./childPlayers";
@@ -254,6 +254,7 @@ const QuestionSetPlayer: React.FC<H5PPlayerProps<QuestionSetContent>> = ({
               </Alert>
             )}
             {previous?.locked ? null : Child ? (
+              <ResultBannerVariant.Provider value="question">
               <Child
                 missionId={missionId}
                 content={q.params}
@@ -262,6 +263,7 @@ const QuestionSetPlayer: React.FC<H5PPlayerProps<QuestionSetContent>> = ({
                 onAnswerChange={handlers[i].change}
                 active={i === current && !busy}
               />
+              </ResultBannerVariant.Provider>
             ) : (
               <Alert severity="warning">{t("h5p.player.unsupportedType", { type: q.library })}</Alert>
             )}

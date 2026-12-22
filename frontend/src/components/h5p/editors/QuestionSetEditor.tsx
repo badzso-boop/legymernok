@@ -185,6 +185,7 @@ const QuestionSetEditor: React.FC<Props> = ({ value, onChange }) => {
         </TextField>
         {(["retryButton", "showSolutionButton"] as const).map((key) => (
           <TextField key={key} size="small" select label={t(`h5p.editor.qsOverride.${key}`)} value={(override[key] as OverrideChoice) ?? ""} sx={retroFieldSx}
+            SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}
             onChange={(e) => setOverride(key, e.target.value as OverrideChoice)}>
             <MenuItem value="">{t("h5p.editor.qsOverride.perQuestion")}</MenuItem>
             <MenuItem value="on">{t("h5p.editor.qsOverride.on")}</MenuItem>
