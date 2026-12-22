@@ -68,7 +68,9 @@ class H5PPlayServiceTest {
     void setUp() {
         storage = new H5PStorageService(storageRoot.toString());
         H5PScorerRegistry registry = new H5PScorerRegistry(List.of(new MultiChoiceScorer(om), new TrueFalseScorer(om),
-                new com.legymernok.backend.service.h5p.scoring.SingleChoiceSetScorer(om)));
+                new com.legymernok.backend.service.h5p.scoring.SingleChoiceSetScorer(om),
+                new com.legymernok.backend.service.h5p.scoring.BlanksScorer(om),
+                new com.legymernok.backend.service.h5p.scoring.DragTextScorer(om)));
         service = new H5PPlayService(contentRepository, attemptRepository, sessionRepository, missionRepository, cadetRepository,
                 cadetMissionRepository, registry, storage, streakService, om);
 
@@ -101,6 +103,32 @@ class H5PPlayServiceTest {
         assertThat(om.writeValueAsString(play.getContent())).doesNotContain("\"correct\"");
         assertThat(play.getMeta().path("singleAnswer").asBoolean()).isTrue();
         assertThat(play.getContent().path("answers")).hasSize(2);
+    }
+
+    @Test
+    void getPlay_blanks_neverExposesSolutions() throws Exception {
+        content.setMainLibrary("H5P.Blanks");
+        content.setContentJson("{\"text\":\"<p>Fill</p>\",\"questions\":[\"<p>The *secretsky/altsky:look up* is *secretblue*.</p>\"],"
+                + "\"behaviour\":{\"caseSensitive\":false}}");
+
+        H5PPlayResponse play = service.getPlay(mission.getId());
+
+        String json = om.writeValueAsString(play);
+        assertThat(json).doesNotContain("secretsky").doesNotContain("altsky").doesNotContain("secretblue").doesNotContain("questions");
+        assertThat(play.getMeta().path("blankCount").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    void getPlay_dragText_neverExposesTextFieldOrFeedbacks() throws Exception {
+        content.setMainLibrary("H5P.DragText");
+        content.setContentJson("{\"taskDescription\":\"<p>Drag</p>\",\"textField\":\"A *cat\\\\+secretyes\\\\-secretno* sat.\","
+                + "\"distractors\":\"*dog*\"}");
+
+        H5PPlayResponse play = service.getPlay(mission.getId());
+
+        String json = om.writeValueAsString(play);
+        assertThat(json).doesNotContain("textField").doesNotContain("distractors").doesNotContain("secretyes").doesNotContain("secretno");
+        assertThat(play.getContent().path("words")).hasSize(2);
     }
 
     @Test
@@ -138,7 +166,7 @@ class H5PPlayServiceTest {
 
     @Test
     void getPlay_typeWithoutScorer_isRejected() {
-        content.setMainLibrary("H5P.Blanks");
+        content.setMainLibrary("H5P.QuestionSet");
         assertThrows(InvalidRequestException.class, () -> service.getPlay(mission.getId()));
     }
 
