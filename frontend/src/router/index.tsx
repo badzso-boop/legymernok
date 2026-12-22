@@ -46,6 +46,7 @@ import MyForgePage from "../pages/mission-forge/MyForgePage";
 import GroupPlayerPage from "../pages/play/GroupPlayerPage";
 import ContentMissionPage from "../pages/play/ContentMissionPage";
 import CodingMissionPage from "../pages/play/CodingMissionPage";
+import H5PMissionPage from "../pages/play/H5PMissionPage";
 import FeedbackPage from "../pages/feedback/FeedbackPage";
 import DashboardPage from "../pages/dashboard/DashboardPage";
 import ProfilePage from "../pages/profile/ProfilePage";
@@ -225,6 +226,14 @@ export const router = createHashRouter([
         element: (
           <ProtectedRoute>
             <CodingMissionPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "play/h5p/:missionId",
+        element: (
+          <ProtectedRoute>
+            <H5PMissionPage />
           </ProtectedRoute>
         ),
       },

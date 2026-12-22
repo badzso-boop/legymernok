@@ -32,6 +32,10 @@ describe("getMissionPlayPath", () => {
     );
   });
 
+  it("returns the H5P play route for H5P missions", () => {
+    expect(getMissionPlayPath(makeMission({ id: "h1", missionType: "H5P" }))).toBe("/play/h5p/h1");
+  });
+
   it("returns null for types with no standalone play route", () => {
     expect(getMissionPlayPath(makeMission({ missionType: "FILL_IN_BLANK" }))).toBeNull();
     expect(getMissionPlayPath(makeMission({ missionType: "CIRCUIT_SIMULATION" }))).toBeNull();

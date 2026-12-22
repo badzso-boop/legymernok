@@ -106,4 +106,19 @@ class DataInitializerTest {
         assertThat(adminPermissions)
                 .contains("mission:create", "starsystem:create");
     }
+
+    @Test
+    @DisplayName("ROLE_ADMIN megkapja az összes h5p:* jogot")
+    void adminRoleHasAllH5pPermissions() throws Exception {
+        assertThat(seededPermissionNames("ROLE_ADMIN")).contains(
+                "h5p:create", "h5p:edit", "h5p:edit_any", "h5p:delete", "h5p:delete_any",
+                "h5p:import", "h5p:export", "h5p:view_results", "h5p:manage_libraries");
+    }
+
+    @Test
+    @DisplayName("ROLE_CADET és ROLE_CONTENT_CREATOR nem kap h5p:* jogot (kezdetben csak admin)")
+    void nonAdminRolesHaveNoH5pPermissions() throws Exception {
+        assertThat(seededPermissionNames("ROLE_CADET")).noneMatch(p -> p.startsWith("h5p:"));
+        assertThat(seededPermissionNames("ROLE_CONTENT_CREATOR")).noneMatch(p -> p.startsWith("h5p:"));
+    }
 }
