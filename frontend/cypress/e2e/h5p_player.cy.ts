@@ -70,7 +70,7 @@ describe("H5P-missziók", () => {
     cy.wait("@play");
     cy.contains("Jupiter").click();
     cy.screenshot("multichoice-desktop");
-    cy.get("[data-cy=h5p-check-btn]").find("button").click();
+    cy.get("[data-cy=h5p-check-btn]").click();
     cy.wait("@submit").its("request.body").should("deep.equal", { answers: { selected: [0] } });
     cy.get("[data-testid=h5p-result]").should("contain", "1 / 1");
     cy.get("[data-cy=h5p-next-btn]").should("exist");
@@ -99,7 +99,7 @@ describe("H5P-missziók", () => {
     cy.get("[data-testid=h5p-blank-0]").type("a");
     cy.get("[data-testid=h5p-blank-1]").type("joule");
     cy.screenshot("blanks-desktop");
-    cy.get("[data-cy=h5p-check-btn]").find("button").click();
+    cy.get("[data-cy=h5p-check-btn]").click();
     cy.wait("@submit").its("request.body").should("deep.equal", { answers: { answers: ["a", "joule"] } });
     cy.get("[data-testid=h5p-blank-0]").should("have.attr", "data-state", "correct");
     cy.get("[data-testid=h5p-blank-1]").should("have.attr", "data-state", "incorrect");
@@ -131,7 +131,7 @@ describe("H5P-missziók", () => {
     cy.contains("[data-testid=h5p-word]", "DNS").click();
     cy.get("[data-testid=h5p-zone-1]").click();
     cy.screenshot("dragtext-desktop");
-    cy.get("[data-cy=h5p-check-btn]").find("button").click();
+    cy.get("[data-cy=h5p-check-btn]").click();
     cy.wait("@submit").its("request.body").should("deep.equal", { answers: { placements: ["Cas9", "DNS"] } });
     cy.get("[data-testid=h5p-zone-0]").should("have.attr", "data-state", "correct");
   });
@@ -162,18 +162,18 @@ describe("H5P-missziók", () => {
     cy.wait("@play");
     cy.contains("Pályamérnöki vizsga").should("be.visible");
     cy.screenshot("questionset-intro-desktop");
-    cy.get("[data-cy=h5p-qs-start]").find("button").click();
+    cy.get("[data-cy=h5p-qs-start]").click();
 
     // 1. kérdés: ellenőrzés a gyermek saját gombjával → szerver-lépés
     cy.contains("Hatás–ellenhatás").click();
-    cy.get("[data-cy=h5p-check-btn]").find("button").click();
+    cy.get("[data-cy=h5p-check-btn]").click();
     cy.wait("@step").its("request.body").should("deep.equal", { step: { question: 0, answers: { selected: [0] } } });
     cy.get("[data-testid=h5p-qs-dot-0]").should("have.attr", "data-state", "correct");
 
     // 2. kérdés: válasz ellenőrzés nélkül — a Befejezés értékeli ki
-    cy.get("[data-cy=h5p-qs-next]").find("button").click();
+    cy.get("[data-cy=h5p-qs-next]").click();
     cy.get("[role=tabpanel]:visible").contains("IGAZ").click();
-    cy.get("[data-cy=h5p-qs-finish]").find("button").click();
+    cy.get("[data-cy=h5p-qs-finish]").click();
     cy.wait("@step").its("request.body.step.question").should("equal", 1);
     cy.wait("@submit");
     cy.get("[data-testid=h5p-qs-results] tbody tr").should("have.length", 2);
