@@ -3,7 +3,8 @@ export type MissionType =
   | "CIRCUIT_SIMULATION"
   | "QUIZ"
   | "CONTENT"
-  | "FILL_IN_BLANK";
+  | "FILL_IN_BLANK"
+  | "H5P";
 export type Difficulty = "EASY" | "MEDIUM" | "HARD" | "EXPERT";
 
 export interface MissionResponse {

@@ -44,6 +44,7 @@ class MissionGroupProgressServiceTest {
     @Mock private MissionRepository missionRepository;
     @Mock private CadetRepository cadetRepository;
     @Mock private FillInBlankAttemptRepository fillInBlankAttemptRepository;
+    @Mock private com.legymernok.backend.repository.h5p.H5PAttemptRepository h5pAttemptRepository;
     @Mock private MissionResultRepository missionResultRepository;
     @Mock private com.legymernok.backend.service.streak.StreakService streakService;
     @InjectMocks private MissionGroupProgressService missionGroupProgressService;
@@ -264,6 +265,24 @@ class MissionGroupProgressServiceTest {
         GroupProgressResponse response = missionGroupProgressService.completeStep(groupId);
 
         assertEquals(m2.getId(), response.getNextMissionId());
+    }
+
+    @Test
+    void completeStep_whenH5PNotPassed_shouldThrow409AndNotSaveStep() {
+        Mission m1 = buildMission(UUID.randomUUID(), MissionType.H5P);
+        MissionGroupProgress progress = buildProgress(m1);
+
+        when(progressRepository.findByCadetIdAndGroupId(testUser.getId(), groupId))
+                .thenReturn(Optional.of(progress));
+        when(missionRepository.findAllByGroupIdOrderByGroupOrderAsc(groupId)).thenReturn(List.of(m1));
+        when(missionRepository.findById(m1.getId())).thenReturn(Optional.of(m1));
+        when(h5pAttemptRepository.existsByCadetIdAndMissionIdAndPassedTrue(testUser.getId(), m1.getId()))
+                .thenReturn(false);
+
+        assertThrows(ResourceConflictException.class, () -> missionGroupProgressService.completeStep(groupId));
+
+        verify(stepCompletionRepository, never()).saveAndFlush(any());
+        verify(progressRepository, never()).save(any());
     }
 
     @Test

@@ -852,6 +852,22 @@ class MissionServiceTest {
         verify(missionRepository).delete(mission);
     }
 
+    @Test
+    void startMission_h5p_createsCadetMissionWithoutGiteaRepo() {
+        Mission mission = Mission.builder()
+                .id(UUID.randomUUID()).owner(testUser).starSystem(testStarSystem)
+                .name("H5P").missionType(MissionType.H5P).build();
+        when(missionRepository.findById(mission.getId())).thenReturn(Optional.of(mission));
+        when(cadetRepository.findByUsername(testUser.getUsername())).thenReturn(Optional.of(testUser));
+        when(cadetMissionRepository.findByCadetIdAndMissionId(testUser.getId(), mission.getId())).thenReturn(Optional.empty());
+
+        String repoUrl = missionService.startMission(mission.getId(), testUser.getUsername());
+
+        assertNull(repoUrl);
+        verify(cadetMissionRepository).save(argThat(cm -> cm.getStatus() == MissionStatus.IN_PROGRESS && cm.getRepositoryUrl() == null));
+        verify(giteaService, never()).createEmptyRepository(anyString(), anyBoolean());
+    }
+
     // =========================================================================
     // updateMissionVerificationStatus tesztek
     // =========================================================================

@@ -22,7 +22,7 @@ public class LogFilter extends OncePerRequestFilter {
 
         // Cache-eljük a request/response body-t, hogy ki tudjuk olvasni (különben a stream bezáródna)
         ContentCachingRequestWrapper requestWrapper = new ContentCachingRequestWrapper(request, 10);
-        // A streamelt fájl-letöltéseket (H5P export) nem puffereljük a memóriába — a body-t úgysem logoljuk.
+        // A streamelt fájl-letöltéseket (H5P export, média) nem puffereljük a memóriába — a body-t úgysem logoljuk.
         boolean streamedDownload = isStreamedDownload(request);
         ContentCachingResponseWrapper responseWrapper = streamedDownload ? null : new ContentCachingResponseWrapper(response);
 
@@ -60,6 +60,6 @@ public class LogFilter extends OncePerRequestFilter {
 
     private static boolean isStreamedDownload(HttpServletRequest request) {
         String uri = request.getRequestURI();
-        return uri != null && uri.startsWith("/api/h5p/") && uri.endsWith("/export");
+        return uri != null && uri.startsWith("/api/h5p/") && (uri.endsWith("/export") || uri.endsWith("/media"));
     }
 }

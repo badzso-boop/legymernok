@@ -223,7 +223,7 @@ public class H5PPackageService {
         return writeJson(h5p);
     }
 
-    static String validateMediaPath(String path) {
+    public static String validateMediaPath(String path) {
         if (path.isEmpty() || path.length() > MAX_PATH_LENGTH
                 || !SAFE_PATH.matcher(path).matches()
                 || path.startsWith("/")) {

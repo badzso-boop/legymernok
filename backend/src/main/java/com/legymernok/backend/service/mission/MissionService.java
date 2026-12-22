@@ -637,6 +637,19 @@ public class MissionService {
             return existing.get().getRepositoryUrl();
         }
 
+        // 2a. H5P-missziónak nincs Gitea-repója: csak a kezdés tényét rögzítjük (a teljesítést a
+        // H5PPlayService jelöli sikeres kitöltéskor).
+        if (mission.getMissionType() == MissionType.H5P) {
+            cadetMissionRepository.save(CadetMission.builder()
+                    .cadet(cadet)
+                    .mission(mission)
+                    .status(MissionStatus.IN_PROGRESS)
+                    .startedAt(Instant.now())
+                    .build());
+            log.info("User '{}' started H5P mission '{}'", username, mission.getName());
+            return null;
+        }
+
         // 2b. Régebbi (a Stage 2 lusta-provisioning bevezetése előtt létrehozott)
         // CODING misszióknak lehet, hogy még nincs template repójuk — enélkül
         // nem lenne mit másolni a kadét saját repójába.
