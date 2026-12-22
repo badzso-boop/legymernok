@@ -172,7 +172,8 @@ describe("H5P-missziók", () => {
 
     // 2. kérdés: válasz ellenőrzés nélkül — a Befejezés értékeli ki
     cy.get("[data-cy=h5p-qs-next]").click();
-    cy.get("[role=tabpanel]:visible").contains("IGAZ").click();
+    // a gombcsoporton belül: a kártya „IGAZ / HAMIS” típuscímkéje is tartalmazza a szót
+    cy.get("[role=tabpanel]:visible [role=radiogroup]").contains("IGAZ").click();
     cy.get("[data-cy=h5p-qs-finish]").click();
     cy.wait("@step").its("request.body.step.question").should("equal", 1);
     cy.wait("@submit");
