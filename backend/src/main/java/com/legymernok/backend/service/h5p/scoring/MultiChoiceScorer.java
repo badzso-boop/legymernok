@@ -121,6 +121,16 @@ public class MultiChoiceScorer implements H5PScorer {
         return new ScoreResult(score, maxScore, passed, feedback, normalized);
     }
 
+    @Override
+    public int maxScore(JsonNode content) {
+        int numCorrect = 0;
+        for (JsonNode choice : content.path("answers")) {
+            if (choice.path("correct").asBoolean(false)) numCorrect++;
+        }
+        boolean singlePoint = content.path("behaviour").path("singlePoint").asBoolean(true);
+        return (!isSingleAnswer(content) && !singlePoint) ? (numCorrect == 0 ? 1 : numCorrect) : 1;
+    }
+
     private static boolean isSingleAnswer(JsonNode content) {
         String type = content.path("behaviour").path("type").asText("auto");
         if ("auto".equals(type)) {

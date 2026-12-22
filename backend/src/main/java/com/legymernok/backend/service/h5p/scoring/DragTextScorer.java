@@ -110,6 +110,11 @@ public class DragTextScorer implements H5PScorer {
     }
 
     @Override
+    public int maxScore(JsonNode content) {
+        return dropZones(content).size();
+    }
+
+    @Override
     public void validateContent(JsonNode content) {
         List<DragTextSolution> zones = dropZones(content);
         if (zones.isEmpty()) {

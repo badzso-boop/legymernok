@@ -40,6 +40,11 @@ public class TrueFalseScorer implements H5PScorer {
     }
 
     @Override
+    public int maxScore(JsonNode content) {
+        return 1;
+    }
+
+    @Override
     public ScoreResult score(JsonNode content, JsonNode answers, boolean revealSolutions) {
         JsonNode answer = answers.path("answer");
         if (!answer.isBoolean()) {
