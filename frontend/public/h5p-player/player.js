@@ -95,9 +95,10 @@
       });
 
     if (window.ResizeObserver) {
+      // a H5P-konténer magassága (nem a dokumentumé: az az iframe aktuális magasságánál sosem lenne kisebb)
       new ResizeObserver(function () {
-        post({ type: "h5p-resize", height: document.documentElement.scrollHeight });
-      }).observe(document.body);
+        post({ type: "h5p-resize", height: el.scrollHeight });
+      }).observe(el);
     }
   }
 
