@@ -120,6 +120,11 @@ services:
       GITHUB_TOKEN: ${GITHUB_TOKEN}
       GITHUB_REPO_OWNER: ${GITHUB_REPO_OWNER:-badzso-boop}
       GITHUB_REPO_NAME: ${GITHUB_REPO_NAME:-legymernok}
+      # Csak helyi/teszt stackhez (LocalAdminSeeder): ha be van állítva, induláskor létrejön ez az admin.
+      # Élesben hagyd üresen.
+      APP_SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-}
+      APP_SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      APP_SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
     ports:
       - "8090:8080"
     volumes:

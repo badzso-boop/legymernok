@@ -1,5 +1,6 @@
 package com.legymernok.backend.service.users;
 
+import com.legymernok.backend.dto.cadet.CadetResponse;
 import com.legymernok.backend.dto.user.LoginRequest;
 import com.legymernok.backend.dto.user.LoginResponse;
 import com.legymernok.backend.dto.user.RegisterRequest;
@@ -7,6 +8,7 @@ import com.legymernok.backend.dto.user.RegisterResponse;
 import com.legymernok.backend.exception.*;
 import com.legymernok.backend.integration.GiteaService;
 import com.legymernok.backend.model.audience.Audience;
+import com.legymernok.backend.model.auth.Permission;
 import com.legymernok.backend.model.auth.Role;
 import com.legymernok.backend.model.cadet.Cadet;
 import com.legymernok.backend.model.cadet.GuardianConsentStatus;
@@ -15,16 +17,22 @@ import com.legymernok.backend.repository.cadet.CadetRepository;
 import com.legymernok.backend.security.JwtService;
 import com.legymernok.backend.service.featureflag.FeatureFlagService;
 import com.legymernok.backend.service.user.AuthService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Year;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -238,5 +246,26 @@ class AuthServiceTest {
 
         verify(giteaService, never()).createGiteaUser(any(), any(), any());
         verify(cadetRepository, never()).save(any());
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void getCurrentUser_ReturnsRoleNamesAndPermissionsSeparately() {
+        Permission create = Permission.builder().name("mission:create").build();
+        Permission read = Permission.builder().name("mission:read").build();
+        Role cadetRole = Role.builder().name("ROLE_CADET").permissions(Set.of(create, read)).build();
+        Cadet cadet = Cadet.builder().username("han").roles(Set.of(cadetRole)).build();
+        when(cadetRepository.findByUsername("han")).thenReturn(Optional.of(cadet));
+        SecurityContextHolder.setContext(new SecurityContextImpl(
+                new UsernamePasswordAuthenticationToken("han", null, List.of())));
+
+        CadetResponse response = authService.getCurrentUser();
+
+        assertEquals(Set.of("ROLE_CADET"), response.getRoles());
+        assertEquals(Set.of("mission:create", "mission:read"), response.getPermissions());
     }
 }
