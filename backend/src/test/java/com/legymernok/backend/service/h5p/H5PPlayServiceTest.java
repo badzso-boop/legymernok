@@ -55,6 +55,7 @@ class H5PPlayServiceTest {
     @Mock private CadetRepository cadetRepository;
     @Mock private CadetMissionRepository cadetMissionRepository;
     @Mock private StreakService streakService;
+    @Mock private H5PLibraryService libraryService;
     @TempDir Path storageRoot;
 
     private final ObjectMapper om = new ObjectMapper();
@@ -72,7 +73,7 @@ class H5PPlayServiceTest {
                 new com.legymernok.backend.service.h5p.scoring.BlanksScorer(om),
                 new com.legymernok.backend.service.h5p.scoring.DragTextScorer(om)));
         service = new H5PPlayService(contentRepository, attemptRepository, sessionRepository, missionRepository, cadetRepository,
-                cadetMissionRepository, registry, storage, streakService, om);
+                cadetMissionRepository, registry, storage, streakService, om, libraryService);
 
         cadet = new Cadet();
         cadet.setId(UUID.randomUUID());
@@ -164,10 +165,67 @@ class H5PPlayServiceTest {
                 () -> service.submit(mission.getId(), om.readTree("{\"selected\":[0]}")));
     }
 
+    private void useMemoryGame() {
+        content.setMainLibrary("H5P.MemoryGame");
+        content.setMajorVersion(1);
+        content.setMinorVersion(3);
+        content.setH5pJson("{\"title\":\"Memória\",\"mainLibrary\":\"H5P.MemoryGame\"}");
+        content.setContentJson("{\"cards\":[{\"image\":{\"path\":\"images/a.png\"}}]}");
+    }
+
     @Test
-    void getPlay_typeWithoutScorer_isRejected() {
-        content.setMainLibrary("H5P.QuestionSet");
+    void getPlay_typeWithoutScorerOrEnabledLibrary_isRejected() {
+        useMemoryGame();
+        when(libraryService.isEnabled("H5P.MemoryGame", 1, 3)).thenReturn(false);
         assertThrows(InvalidRequestException.class, () -> service.getPlay(mission.getId()));
+    }
+
+    @Test
+    void getPlay_enabledLibraryType_isPlayedByTheOfficialPlayer() {
+        useMemoryGame();
+        when(libraryService.isEnabled("H5P.MemoryGame", 1, 3)).thenReturn(true);
+
+        H5PPlayResponse play = service.getPlay(mission.getId());
+
+        assertThat(play.getMeta().path("fallback").asBoolean()).isTrue();
+        assertThat(play.getMeta().path("contentPath").asText()).isEqualTo("/h5p-files/content/" + content.getStorageKey());
+        assertThat(play.getMeta().path("librariesPath").asText()).isEqualTo("/h5p-files/libraries");
+        assertThat(play.getMeta().path("h5pJson").path("mainLibrary").asText()).isEqualTo("H5P.MemoryGame");
+        assertThat(play.getContent().path("cards")).hasSize(1);
+    }
+
+    @Test
+    void submit_enabledLibraryType_acceptsAClientXapiResultWithinBounds() throws Exception {
+        useMemoryGame();
+        when(libraryService.isEnabled("H5P.MemoryGame", 1, 3)).thenReturn(true);
+
+        H5PAttemptResponse result = service.submit(mission.getId(), om.readTree("{\"score\":3,\"maxScore\":3}"));
+        assertThat(result.getPassed()).isTrue();
+        assertThat(result.getScore()).isEqualTo(3);
+        verify(cadetMissionRepository).upsertCompleted(cadet.getId(), mission.getId());
+
+        H5PAttemptResponse partial = service.submit(mission.getId(), om.readTree("{\"score\":1,\"maxScore\":3}"));
+        assertThat(partial.getPassed()).isFalse();
+        // pont nélküli tartalom (pl. harmonika): a megtekintés teljesítés
+        assertThat(service.submit(mission.getId(), om.readTree("{\"score\":0,\"maxScore\":0}")).getPassed()).isTrue();
+    }
+
+    @Test
+    void submit_enabledLibraryType_rejectsImpossibleResults() {
+        useMemoryGame();
+        when(libraryService.isEnabled("H5P.MemoryGame", 1, 3)).thenReturn(true);
+        for (String bad : new String[]{"{\"score\":4,\"maxScore\":3}", "{\"score\":-1,\"maxScore\":3}",
+                "{\"score\":1,\"maxScore\":100000}", "{\"score\":\"3\",\"maxScore\":3}", "{\"score\":1,\"maxScore\":3,\"success\":\"yes\"}"}) {
+            assertThrows(InvalidRequestException.class, () -> service.submit(mission.getId(), om.readTree(bad)), bad);
+        }
+        verify(attemptRepository, never()).save(any());
+    }
+
+    @Test
+    void submit_disabledLibraryType_isRejected() {
+        useMemoryGame();
+        when(libraryService.isEnabled("H5P.MemoryGame", 1, 3)).thenReturn(false);
+        assertThrows(InvalidRequestException.class, () -> service.submit(mission.getId(), om.readTree("{\"score\":3,\"maxScore\":3}")));
     }
 
     @Test

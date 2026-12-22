@@ -56,6 +56,7 @@ public class H5PContentService {
     private final TransactionTemplate transactionTemplate;
     private final H5PSessionRepository sessionRepository;
     private final com.legymernok.backend.service.h5p.scoring.H5PScorerRegistry scorerRegistry;
+    private final H5PLibraryService libraryService;
 
     /** Streamelt export: a hívó a {@code writer}-rel írja a zipet a válaszba. */
     public record ExportedPackage(String filename, ExportWriter writer) {}
@@ -77,6 +78,7 @@ public class H5PContentService {
         H5PPackageService.ParsedPackage parsed;
         try {
             parsed = packageService.parse(packageStream, storageService.sinkFor(newStorageKey));
+            requireSupported(parsed);
             validateForPlayer(parsed.mainLibrary(), readJson(parsed.contentJson()));
         } catch (RuntimeException e) {
             storageService.deleteContent(newStorageKey);
@@ -223,6 +225,18 @@ public class H5PContentService {
                 action.accept(status == STATUS_COMMITTED);
             }
         });
+    }
+
+    /**
+     * Natív típus (saját lejátszó és pontozó), vagy a hivatalos lejátszóval futó, telepített ÉS engedélyezett
+     * library, minden függőségével (H5PLibraryService.requirePlayable).
+     */
+    private void requireSupported(H5PPackageService.ParsedPackage parsed) {
+        if (nativeTypeRegistry.isSupported(parsed.mainLibrary(), parsed.majorVersion())) {
+            return;
+        }
+        libraryService.requirePlayable(parsed.mainLibrary(), parsed.majorVersion(), parsed.minorVersion(),
+                readJson(parsed.h5pJson()));
     }
 
     /** A típus pontozója szerint lejátszható-e a tartalom (ha már van natív pontozója). */

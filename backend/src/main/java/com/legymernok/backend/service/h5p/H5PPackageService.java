@@ -61,7 +61,6 @@ public class H5PPackageService {
     private static final int MAX_ECHOED_NAME = 100;
 
     private final ObjectMapper objectMapper;
-    private final H5PNativeTypeRegistry nativeTypeRegistry;
 
     /** A tartalom-médiafájlok célja beolvasáskor (élesben a {@link H5PStorageService}, tesztben memória). */
     @FunctionalInterface
@@ -159,10 +158,8 @@ public class H5PPackageService {
         int major = mainDependency.path("majorVersion").asInt();
         int minor = mainDependency.path("minorVersion").asInt();
 
-        if (!nativeTypeRegistry.isSupported(mainLibrary, major)) {
-            throw new InvalidRequestException("Ez a H5P-típus még nem támogatott: "
-                    + truncate(mainLibrary, MAX_ECHOED_NAME) + " " + major + "." + minor);
-        }
+        // Hogy a típus támogatott-e (natív, vagy telepített hivatalos library), a hívó dönti el
+        // (H5PContentService.requireSupported) — itt csak a csomag szerkezetét ellenőrizzük.
 
         return new ParsedPackage(
                 truncate(title, 255), mainLibrary, major, minor,

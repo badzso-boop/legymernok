@@ -57,6 +57,10 @@ public class H5PPlayService {
     private final H5PStorageService storageService;
     private final StreakService streakService;
     private final ObjectMapper objectMapper;
+    private final H5PLibraryService libraryService;
+
+    /** A hivatalos lejátszóval futó tartalmak kliens által beküldött pontszámának felső korlátja. */
+    static final int MAX_CLIENT_SCORE = 10_000;
 
     public record MediaFile(InputStream stream, String contentType) {}
 
@@ -65,7 +69,11 @@ public class H5PPlayService {
     public H5PPlayResponse getPlay(UUID missionId) {
         Cadet cadet = getCurrentAuthenticatedUser();
         H5PContent content = loadContent(missionId);
-        H5PScorer scorer = scorerFor(content);
+        Optional<H5PScorer> nativeScorer = scorerRegistry.find(content.getMainLibrary());
+        if (nativeScorer.isEmpty()) {
+            return fallbackPlay(cadet, content);
+        }
+        H5PScorer scorer = nativeScorer.get();
         JsonNode contentJson = readJson(content.getContentJson());
 
         JsonNode playerContent;
@@ -134,6 +142,11 @@ public class H5PPlayService {
         if (writeJson(answers).getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_ANSWERS_JSON) {
             throw new InvalidRequestException("A beküldött válasz túl nagy.");
         }
+        if (scorerRegistry.find(content.getMainLibrary()).isEmpty()) {
+            requireFallbackEnabled(content);
+            H5PScorer.ScoreResult clientResult = clientXapiResult(answers);
+            return saveAttempt(cadet, content, clientResult, writeJson(clientResult.normalizedAnswers()));
+        }
         H5PScorer scorer = scorerFor(content);
         JsonNode contentJson = readJson(content.getContentJson());
         // enableRetry=false: a hivatalos lejátszóban egyetlen próbálkozás van — a szerver is ezt érvényesíti,
@@ -157,6 +170,65 @@ public class H5PPlayService {
             answersJson = writeJson(result.normalizedAnswers());
         }
 
+        return saveAttempt(cadet, content, result, answersJson);
+    }
+
+    /**
+     * A hivatalos lejátszóval futó (nem natív) tartalom: a teljes tartalom megy ki (a pontozás a kliensen, a H5P
+     * saját JS-ében történik — ezért itt nincs mit kivágni), plusz amit a sandboxolt lejátszó-oldal igényel.
+     */
+    private H5PPlayResponse fallbackPlay(Cadet cadet, H5PContent content) {
+        requireFallbackEnabled(content);
+        com.fasterxml.jackson.databind.node.ObjectNode meta = objectMapper.createObjectNode()
+                .put("fallback", true)
+                .put("contentPath", "/h5p-files/content/" + content.getStorageKey())
+                .put("librariesPath", "/h5p-files/libraries");
+        meta.set("h5pJson", readJson(content.getH5pJson()));
+        return H5PPlayResponse.builder()
+                .missionId(content.getMission().getId())
+                .title(content.getTitle())
+                .mainLibrary(content.getMainLibrary())
+                .content(readJson(content.getContentJson()))
+                .meta(meta)
+                .lastAttempt(attemptRepository.findFirstByCadetIdAndMissionIdOrderBySubmittedAtDesc(cadet.getId(), content.getMission().getId())
+                        .map(attempt -> toResponse(attempt, null))
+                        .orElse(null))
+                .build();
+    }
+
+    private void requireFallbackEnabled(H5PContent content) {
+        if (!libraryService.isEnabled(content.getMainLibrary(), content.getMajorVersion(), content.getMinorVersion())) {
+            throw new InvalidRequestException("Ez a H5P-típus jelenleg nem játszható le.");
+        }
+    }
+
+    /**
+     * {@code {"score": n, "maxScore": m, "success": bool?}} — a hivatalos lejátszó xAPI-eredménye (CLIENT_XAPI). A
+     * kliens állítása, ezért csak a formát és a korlátokat ellenőrizzük: 0 ≤ score ≤ maxScore ≤ {@value MAX_CLIENT_SCORE}.
+     * Pont nélküli tartalomnál (pl. harmonika) maxScore = 0: a megtekintés teljesítés.
+     */
+    private H5PScorer.ScoreResult clientXapiResult(JsonNode answers) {
+        JsonNode score = answers.path("score");
+        JsonNode max = answers.path("maxScore");
+        if (!score.isInt() || !max.isInt() || score.asInt() < 0 || max.asInt() < 0
+                || score.asInt() > max.asInt() || max.asInt() > MAX_CLIENT_SCORE) {
+            throw new InvalidRequestException("Érvénytelen eredmény.");
+        }
+        JsonNode success = answers.path("success");
+        if (!success.isMissingNode() && !success.isNull() && !success.isBoolean()) {
+            throw new InvalidRequestException("Érvénytelen eredmény.");
+        }
+        int s = score.asInt();
+        int m = max.asInt();
+        boolean passed = m == 0 || (success.isBoolean() ? success.asBoolean() : s == m);
+        com.fasterxml.jackson.databind.node.ObjectNode normalized = objectMapper.createObjectNode()
+                .put("source", "CLIENT_XAPI").put("score", s).put("maxScore", m);
+        if (success.isBoolean()) normalized.put("success", success.asBoolean());
+        return new H5PScorer.ScoreResult(s, m, passed, null, normalized);
+    }
+
+    private H5PAttemptResponse saveAttempt(Cadet cadet, H5PContent content, H5PScorer.ScoreResult result, String answersJson) {
+        UUID missionId = content.getMission().getId();
         Mission mission = content.getMission();
         H5PAttempt attempt = attemptRepository.save(H5PAttempt.builder()
                 .cadet(cadet)
