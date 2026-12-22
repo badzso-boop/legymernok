@@ -21,6 +21,8 @@ const H5PMissionView: React.FC<H5PMissionViewProps> = ({ missionId, onComplete }
   const { t } = useTranslation();
   // A betöltött állapot missionId-hoz kötve: másik misszióra váltáskor a régi adat nem látszik.
   const [loaded, setLoaded] = useState<{ missionId: string; data?: H5PPlayResponse; error?: boolean } | null>(null);
+  // Újrakezdéskor (villámkvíz) új munkamenet kell: a tartalmat újra lekérjük.
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -31,13 +33,18 @@ const H5PMissionView: React.FC<H5PMissionViewProps> = ({ missionId, onComplete }
     return () => {
       active = false;
     };
-  }, [missionId]);
+  }, [missionId, reloadKey]);
 
   const current = loaded?.missionId === missionId ? loaded : null;
   const data = current?.data ?? null;
   const error = current?.error ?? false;
 
   const submit = useCallback((answers: H5PJson) => h5pApi.submitAttempt(missionId, answers), [missionId]);
+  const step = useCallback((s: H5PJson) => h5pApi.step(missionId, s), [missionId]);
+  const restart = useCallback(() => {
+    setLoaded(null);
+    setReloadKey((k) => k + 1);
+  }, []);
 
   if (error) {
     return <Alert severity="error">{t("h5p.player.loadError")}</Alert>;
@@ -60,7 +67,18 @@ const H5PMissionView: React.FC<H5PMissionViewProps> = ({ missionId, onComplete }
         </Typography>
       )}
       {Player ? (
-        <Player key={missionId} missionId={missionId} content={data.content} meta={data.meta} onSubmit={submit} onComplete={onComplete} alreadyPassed={!!data.lastAttempt?.passed} />
+        <Player
+          key={`${missionId}-${reloadKey}`}
+          missionId={missionId}
+          content={data.content}
+          meta={data.meta}
+          session={data.session}
+          onSubmit={submit}
+          onStep={step}
+          onRestart={restart}
+          onComplete={onComplete}
+          alreadyPassed={!!data.lastAttempt?.passed}
+        />
       ) : (
         <Alert severity="warning">{t("h5p.player.unsupportedType", { type: data.mainLibrary })}</Alert>
       )}

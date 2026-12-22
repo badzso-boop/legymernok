@@ -71,6 +71,15 @@ class MultiChoiceScorerTest {
     }
 
     @Test
+    void maxScore_withoutAnswers_matchesScoredMax() throws Exception {
+        for (String b : new String[]{"{\"type\":\"multi\",\"singlePoint\":false}", "{\"type\":\"auto\"}", "{\"type\":\"single\",\"singlePoint\":false}"}) {
+            JsonNode c = content(b, true, true, false);
+            assertThat(scorer.maxScore(c)).isEqualTo(scorer.score(c, selected(), true).maxScore());
+        }
+        assertThat(scorer.maxScore(content("{\"type\":\"multi\",\"singlePoint\":false}", false, false))).isEqualTo(1);
+    }
+
+    @Test
     void blankIsCorrect_noSelectionGetsFullScore() throws Exception {
         JsonNode c = content("{\"type\":\"multi\",\"singlePoint\":false}", false, false);
         assertThat(scorer.score(c, selected(), true).score()).isEqualTo(1);

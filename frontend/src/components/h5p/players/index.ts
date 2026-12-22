@@ -1,7 +1,10 @@
 import type React from "react";
 import type { H5PPlayerProps } from "../../../types/h5p";
-import MultiChoicePlayer from "./MultiChoicePlayer";
-import TrueFalsePlayer from "./TrueFalsePlayer";
+import SingleChoiceSetPlayer from "./SingleChoiceSetPlayer";
+import QuestionSetPlayer from "./QuestionSetPlayer";
+import { childPlayers } from "./childPlayers";
+
+export { h5pTypeLabelKeys } from "./typeLabels";
 
 /**
  * Gépnév → natív lejátszó. A backend `H5PNativeTypeRegistry`/`H5PScorerRegistry` párja: csak olyan
@@ -9,12 +12,7 @@ import TrueFalsePlayer from "./TrueFalsePlayer";
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const nativePlayers: Record<string, React.FC<H5PPlayerProps<any>>> = {
-  "H5P.MultiChoice": MultiChoicePlayer,
-  "H5P.TrueFalse": TrueFalsePlayer,
-};
-
-/** Gépnév → i18n kulcs a típus nevéhez (`h5p.types.*`). */
-export const h5pTypeLabelKeys: Record<string, string> = {
-  "H5P.MultiChoice": "h5p.types.multiChoice",
-  "H5P.TrueFalse": "h5p.types.trueFalse",
+  ...childPlayers,
+  "H5P.SingleChoiceSet": SingleChoiceSetPlayer,
+  "H5P.QuestionSet": QuestionSetPlayer,
 };

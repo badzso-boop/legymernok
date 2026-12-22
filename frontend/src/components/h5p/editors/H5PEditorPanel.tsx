@@ -5,18 +5,33 @@ import { useTranslation } from "react-i18next";
 import { h5pApi } from "../../../api/client";
 import { useAuth } from "../../../context/AuthContext";
 import { retroQuiz } from "../../../theme/retroQuiz";
-import type { H5PJson, MultiChoiceContent, TrueFalseContent } from "../../../types/h5p";
+import type { BlanksContent, DragTextContent, H5PJson, MultiChoiceContent, QuestionSetContent, SingleChoiceSetContent, TrueFalseContent } from "../../../types/h5p";
 import { h5pTypeLabelKeys } from "../players";
 import MultiChoiceEditor from "./MultiChoiceEditor";
 import TrueFalseEditor from "./TrueFalseEditor";
 import { newMultiChoiceContent, validateMultiChoice } from "./multiChoiceModel";
 import { newTrueFalseContent, validateTrueFalse } from "./trueFalseModel";
+import SingleChoiceSetEditor from "./SingleChoiceSetEditor";
+import { newSingleChoiceSetContent, validateSingleChoiceSet } from "./singleChoiceSetModel";
+import BlanksEditor from "./BlanksEditor";
+import { newBlanksContent, validateBlanks } from "./blanksModel";
+import DragTextEditor from "./DragTextEditor";
+import { newDragTextContent, validateDragText } from "./dragTextModel";
+import QuestionSetEditor from "./QuestionSetEditor";
+import { newQuestionSetContent, validateQuestionSet } from "./questionSetModel";
 import { retroFieldSx } from "./retroFieldSx";
 
 /** A szerkesztőben létrehozható natív típusok (a többi csak importálható, ha a backend elfogadja). */
 const EDITABLE_TYPES = {
   "H5P.MultiChoice": { create: newMultiChoiceContent, validate: (c: H5PJson) => validateMultiChoice(c as MultiChoiceContent) },
   "H5P.TrueFalse": { create: newTrueFalseContent, validate: (c: H5PJson) => validateTrueFalse(c as TrueFalseContent) },
+  "H5P.SingleChoiceSet": {
+    create: newSingleChoiceSetContent,
+    validate: (c: H5PJson) => validateSingleChoiceSet(c as SingleChoiceSetContent),
+  },
+  "H5P.Blanks": { create: newBlanksContent, validate: (c: H5PJson) => validateBlanks(c as BlanksContent) },
+  "H5P.DragText": { create: newDragTextContent, validate: (c: H5PJson) => validateDragText(c as DragTextContent) },
+  "H5P.QuestionSet": { create: newQuestionSetContent, validate: (c: H5PJson) => validateQuestionSet(c as QuestionSetContent) },
 } as const;
 type EditableType = keyof typeof EDITABLE_TYPES;
 
@@ -187,6 +202,18 @@ const H5PEditorPanel: React.FC<{ missionId: string }> = ({ missionId }) => {
           )}
           {draft.mainLibrary === "H5P.TrueFalse" && (
             <TrueFalseEditor value={draft.content as TrueFalseContent} onChange={(content) => setDraft({ ...draft, content })} />
+          )}
+          {draft.mainLibrary === "H5P.SingleChoiceSet" && (
+            <SingleChoiceSetEditor value={draft.content as SingleChoiceSetContent} onChange={(content) => setDraft({ ...draft, content })} />
+          )}
+          {draft.mainLibrary === "H5P.Blanks" && (
+            <BlanksEditor value={draft.content as BlanksContent} onChange={(content) => setDraft({ ...draft, content })} />
+          )}
+          {draft.mainLibrary === "H5P.DragText" && (
+            <DragTextEditor value={draft.content as DragTextContent} onChange={(content) => setDraft({ ...draft, content })} />
+          )}
+          {draft.mainLibrary === "H5P.QuestionSet" && (
+            <QuestionSetEditor value={draft.content as QuestionSetContent} onChange={(content) => setDraft({ ...draft, content })} />
           )}
           {!isEditable(draft.mainLibrary) && (
             <Alert severity="info">{t("h5p.editor.notEditableYet", { type: draft.mainLibrary })}</Alert>

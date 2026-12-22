@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { newMultiChoiceContent, validateMultiChoice } from "../editors/multiChoiceModel";
 import { newTrueFalseContent, validateTrueFalse } from "../editors/trueFalseModel";
+import { newSingleChoiceSetContent, validateSingleChoiceSet } from "../editors/singleChoiceSetModel";
 
 describe("H5P editor validation", () => {
   it("requires question, non-empty answers and a correct answer", () => {
@@ -19,5 +20,15 @@ describe("H5P editor validation", () => {
     const tf = newTrueFalseContent();
     expect(tf.correct).toBe("true");
     expect(validateTrueFalse(tf)).toBe("h5p.editor.errors.questionRequired");
+  });
+
+  it("single choice set requires filled questions and answers", () => {
+    const c = newSingleChoiceSetContent();
+    expect(validateSingleChoiceSet(c)).toBe("h5p.editor.errors.questionRequired");
+    c.choices[0] = { question: "<p>Q</p>", answers: ["<p>A</p>", ""] };
+    expect(validateSingleChoiceSet(c)).toBe("h5p.editor.errors.emptyAnswer");
+    c.choices[0].answers[1] = "<p>B</p>";
+    expect(validateSingleChoiceSet(c)).toBeNull();
+    expect(validateSingleChoiceSet({ ...c, choices: [] })).toBe("h5p.editor.errors.noQuestions");
   });
 });

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { createContext, useContext } from "react";
 import { Box, Typography } from "@mui/material";
 import { motion, useReducedMotion } from "framer-motion";
 import { useTranslation } from "react-i18next";
@@ -6,10 +6,20 @@ import { retroQuiz, retroMotion } from "../../../theme/retroQuiz";
 import type { H5PAttemptResponse } from "../../../types/h5p";
 import H5PRichText from "./H5PRichText";
 
+/**
+ * „mission”: önálló feladat (KÜLDETÉS TELJESÍTVE); „question”: kérdéssoron belüli kérdés (HELYES / NEM TELJESEN) —
+ * a `QuestionSetPlayer` adja a gyermekeinek, így a gyermek-lejátszókat nem kell módosítani.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export const ResultBannerVariant = createContext<"mission" | "question">("mission");
+
 /** Ellenőrzés utáni eredménysor a kártya alatt (pontszám + üzenet), QUIZ-színekkel. */
 const ResultBanner: React.FC<{ result: H5PAttemptResponse; message?: string }> = ({ result, message }) => {
   const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
+  const variant = useContext(ResultBannerVariant);
+  const passedLabel = variant === "question" ? t("h5p.player.questionCorrect") : t("h5p.player.passed");
+  const failedLabel = variant === "question" ? t("h5p.player.questionNotQuite") : t("h5p.player.failed");
   const color = result.passed ? retroQuiz.green : retroQuiz.red;
   return (
     <motion.div
@@ -27,7 +37,7 @@ const ResultBanner: React.FC<{ result: H5PAttemptResponse; message?: string }> =
         }}
       >
         <Typography sx={{ fontFamily: retroQuiz.font, color, fontWeight: "bold" }}>
-          {result.passed ? t("h5p.player.passed") : t("h5p.player.failed")}{" "}
+          {result.passed ? passedLabel : failedLabel}{" "}
           [{t("h5p.player.score", { score: result.score, max: result.maxScore })}]
         </Typography>
         {message && (

@@ -100,4 +100,25 @@ class H5PPlayControllerSecurityTest {
                 .andExpect(status().isForbidden());
         verifyNoInteractions(playService);
     }
+
+    @Test
+    @WithMockUser(authorities = {"mission:read"})
+    void step_withoutMissionStart_isForbidden() throws Exception {
+        mockMvc.perform(post("/api/h5p/missions/{id}/steps", missionId).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"step\":{\"question\":0,\"answer\":1}}"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(playService);
+    }
+
+    @Test
+    @WithMockUser(authorities = {"mission:start"})
+    void step_missingBody_isBadRequest_andValidStepIsAllowed() throws Exception {
+        mockMvc.perform(post("/api/h5p/missions/{id}/steps", missionId).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        when(playService.step(eq(missionId), any())).thenReturn(new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode());
+        mockMvc.perform(post("/api/h5p/missions/{id}/steps", missionId).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"step\":{\"question\":0,\"answer\":1}}"))
+                .andExpect(status().isOk());
+    }
 }
