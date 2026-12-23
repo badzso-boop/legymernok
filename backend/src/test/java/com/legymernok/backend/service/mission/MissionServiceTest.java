@@ -1099,6 +1099,51 @@ class MissionServiceTest {
         verify(giteaService, never()).copyMissionRepositoryForCadet(anyString(), anyString(), anyString(), anyString());
     }
 
+    // #65: a lusta provisioninggal létrehozott template repó is kapjon (származtatott) CI-titkot — enélkül a később
+    // feltöltött workflow callbackje 401-et kapna.
+    @Test
+    void startMission_whenCodingWithoutTemplateRepo_provisionsItWithTheDerivedVerificationSecret() {
+        Mission mission = Mission.builder()
+                .id(UUID.randomUUID())
+                .missionType(MissionType.CODING)
+                .name("Legacy coding mission")
+                .build();
+        String repoName = mission.getId().toString();
+        when(missionRepository.findById(mission.getId())).thenReturn(Optional.of(mission));
+        when(missionRepository.save(any(Mission.class))).thenAnswer(i -> i.getArgument(0));
+        when(cadetRepository.findByUsername("test_user")).thenReturn(Optional.of(testUser));
+        when(cadetMissionRepository.findByCadetIdAndMissionId(testUser.getId(), mission.getId()))
+                .thenReturn(Optional.empty());
+        when(giteaService.createEmptyRepository(eq(repoName), eq(true))).thenReturn("http://gitea/" + repoName + ".git");
+        when(giteaService.createEmptyRepository(startsWith("cadet-"), eq(true))).thenReturn("http://gitea/cadet-repo.git");
+
+        missionService.startMission(mission.getId(), "test_user");
+
+        verify(giteaService).setVerificationSecret(repoName);
+        assertEquals("http://gitea/" + repoName + ".git", mission.getTemplateRepositoryUrl());
+    }
+
+    @Test
+    void startMission_whenLazyTemplateRepoSecretFails_deletesTheOrphanRepo() {
+        Mission mission = Mission.builder()
+                .id(UUID.randomUUID())
+                .missionType(MissionType.CODING)
+                .name("Legacy coding mission")
+                .build();
+        String repoName = mission.getId().toString();
+        when(missionRepository.findById(mission.getId())).thenReturn(Optional.of(mission));
+        when(cadetRepository.findByUsername("test_user")).thenReturn(Optional.of(testUser));
+        when(cadetMissionRepository.findByCadetIdAndMissionId(testUser.getId(), mission.getId()))
+                .thenReturn(Optional.empty());
+        when(giteaService.createEmptyRepository(eq(repoName), eq(true))).thenReturn("http://gitea/" + repoName + ".git");
+        doThrow(new RuntimeException("gitea down")).when(giteaService).setVerificationSecret(repoName);
+
+        assertThrows(RuntimeException.class, () -> missionService.startMission(mission.getId(), "test_user"));
+
+        verify(giteaService).deleteAdminRepository(repoName);
+        assertNull(mission.getTemplateRepositoryUrl());
+    }
+
     // =========================================================================
     // Play fájlkezelés — a küldetés készítője által adott tesztfájlok
     // írásvédettek a kadét munkarepójában, nem trükközhet velük a CI ellen.

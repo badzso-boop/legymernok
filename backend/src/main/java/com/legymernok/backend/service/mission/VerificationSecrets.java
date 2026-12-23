@@ -8,17 +8,19 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 
 /**
- * A CI-verifikációs callback titkai (#65). A misszió saját (admin-owned) template repója a globális
- * {@code MISSION_VERIFICATION_SECRET}-et kapja; egy kadét munkarepója viszont csak egy repónévből származtatott
- * titkot ({@code HMAC-SHA256(globális, repónév)}). A kadét a saját CI-jában látja a repója titkát (a workflowt ő is
- * szerkesztheti) — így azzal sem a misszió template-futásának, sem más kadét nevében nem tud eredményt beküldeni.
+ * A CI-verifikációs callback titkai (#65). Egyetlen Gitea-repó sem kapja a globális {@code MISSION_VERIFICATION_SECRET}-et,
+ * csak egy repónévből származtatott titkot ({@code HMAC-SHA256(globális, repónév)}): a misszió template repója a
+ * misszió UUID-jából, egy kadét munkarepója a {@code cadet-<user>-<missionId>} névből. Aki egy repó workflowját
+ * szerkesztheti, az ki tudja nyerni a repó titkát — de azzal csak a SAJÁT repója nevében jelenthet eredményt.
+ * A globális titok így csak HMAC-kulcs a backendben; rotálása után a repókat újra kell kulcsolni
+ * ({@link VerificationSecretRekeyService}).
  */
 public final class VerificationSecrets {
 
     private VerificationSecrets() {
     }
 
-    /** Egy kadét-repó titka. */
+    /** Egy repó (template vagy kadét) titka. */
     public static String forRepository(String globalSecret, String repositoryName) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
