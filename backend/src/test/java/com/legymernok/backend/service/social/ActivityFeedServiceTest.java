@@ -71,7 +71,7 @@ class ActivityFeedServiceTest {
                 .thenReturn(List.of());
         when(fillInBlankAttemptRepository.findTop20ByCadet_IdInAndPassedTrueOrderBySubmittedAtDesc(anyList()))
                 .thenReturn(List.of());
-        when(missionResultRepository.findTop20ByCadet_IdInOrderByCompletedAtDesc(anyList()))
+        when(missionResultRepository.findTop20ByCadet_IdInAndMission_MissionTypeNotOrderByCompletedAtDesc(anyList(), any()))
                 .thenReturn(List.of());
 
         List<ActivityFeedItemResponse> result = activityFeedService.getActivityFeed();

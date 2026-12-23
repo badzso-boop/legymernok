@@ -812,6 +812,11 @@ public class MissionService {
     public void recordCadetVerification(UUID missionId, String cadetUsername, VerificationStatus status) {
         Optional<Cadet> cadet = cadetRepository.findByUsername(cadetUsername);
         Optional<CadetMission> cadetMission = cadet.flatMap(c -> cadetMissionRepository.findByCadetIdAndMissionId(c.getId(), missionId));
+        if (cadetMission.isPresent() && cadetMission.get().getMission().getMissionType() != MissionType.CODING) {
+            // Csak a CODING-missziónak van CI-je — más típust (kvíz, H5P) így nem lehet megkerülni.
+            log.warn("Cadet verification for non-CODING mission {} — ignored", missionId);
+            return;
+        }
         if (cadetMission.isEmpty()) {
             log.warn("Cadet verification for unknown cadet/mission (mission {}, cadet '{}') — ignored", missionId, cadetUsername);
             return;

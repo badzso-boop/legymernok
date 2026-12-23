@@ -59,7 +59,7 @@ public class ActivityFeedService {
                 .map(this::mapFillInBlank);
 
         Stream<ActivityFeedItemResponse> quizzes = missionResultRepository
-                .findTop20ByCadet_IdInOrderByCompletedAtDesc(followeeIds).stream()
+                .findTop20ByCadet_IdInAndMission_MissionTypeNotOrderByCompletedAtDesc(followeeIds, com.legymernok.backend.model.mission.MissionType.CODING).stream()
                 .map(this::mapQuiz);
 
         return Stream.of(groupSteps, fillInBlanks, quizzes)

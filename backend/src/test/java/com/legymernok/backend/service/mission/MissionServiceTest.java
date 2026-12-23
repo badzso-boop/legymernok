@@ -1194,7 +1194,7 @@ class MissionServiceTest {
         com.legymernok.backend.model.cadet.Cadet cadet = new com.legymernok.backend.model.cadet.Cadet();
         cadet.setId(UUID.randomUUID());
         cadet.setUsername("kadet");
-        com.legymernok.backend.model.mission.Mission mission = com.legymernok.backend.model.mission.Mission.builder().id(missionId).build();
+        com.legymernok.backend.model.mission.Mission mission = com.legymernok.backend.model.mission.Mission.builder().id(missionId).missionType(com.legymernok.backend.model.mission.MissionType.CODING).build();
         com.legymernok.backend.model.ConnectTable.CadetMission cm = com.legymernok.backend.model.ConnectTable.CadetMission.builder()
                 .id(UUID.randomUUID()).cadet(cadet).mission(mission).build();
         when(cadetRepository.findByUsername("kadet")).thenReturn(java.util.Optional.of(cadet));
@@ -1218,7 +1218,7 @@ class MissionServiceTest {
         com.legymernok.backend.model.cadet.Cadet cadet = new com.legymernok.backend.model.cadet.Cadet();
         cadet.setId(UUID.randomUUID());
         com.legymernok.backend.model.ConnectTable.CadetMission cm = com.legymernok.backend.model.ConnectTable.CadetMission.builder()
-                .id(UUID.randomUUID()).cadet(cadet).mission(com.legymernok.backend.model.mission.Mission.builder().id(missionId).build()).build();
+                .id(UUID.randomUUID()).cadet(cadet).mission(com.legymernok.backend.model.mission.Mission.builder().id(missionId).missionType(com.legymernok.backend.model.mission.MissionType.CODING).build()).build();
         when(cadetRepository.findByUsername("kadet")).thenReturn(java.util.Optional.of(cadet));
         when(cadetMissionRepository.findByCadetIdAndMissionId(cadet.getId(), missionId)).thenReturn(java.util.Optional.of(cm));
 
@@ -1230,6 +1230,21 @@ class MissionServiceTest {
         assertEquals(0.0, result.getValue().getScore());
         verify(cadetMissionRepository, never()).upsertCompleted(any(), any());
         verify(missionRepository, never()).save(any());
+    }
+
+    @Test
+    void recordCadetVerification_nonCodingMission_isIgnored() {
+        UUID missionId = UUID.randomUUID();
+        com.legymernok.backend.model.cadet.Cadet cadet = new com.legymernok.backend.model.cadet.Cadet();
+        cadet.setId(UUID.randomUUID());
+        com.legymernok.backend.model.ConnectTable.CadetMission cm = com.legymernok.backend.model.ConnectTable.CadetMission.builder()
+                .id(UUID.randomUUID()).cadet(cadet).mission(com.legymernok.backend.model.mission.Mission.builder().id(missionId)
+                        .missionType(com.legymernok.backend.model.mission.MissionType.QUIZ).build()).build();
+        when(cadetRepository.findByUsername("kadet")).thenReturn(java.util.Optional.of(cadet));
+        when(cadetMissionRepository.findByCadetIdAndMissionId(cadet.getId(), missionId)).thenReturn(java.util.Optional.of(cm));
+        missionService.recordCadetVerification(missionId, "kadet", com.legymernok.backend.model.mission.VerificationStatus.SUCCESS);
+        verify(missionResultRepository, never()).save(any());
+        verify(cadetMissionRepository, never()).upsertCompleted(any(), any());
     }
 
     @Test
