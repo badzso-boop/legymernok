@@ -41,4 +41,9 @@ public interface MissionRepository extends JpaRepository<Mission, UUID> {
     List<Mission> findAllByOwnerId(UUID ownerId);
 
     List<Mission> findAllByStarSystemId(UUID starSystemId);
+
+    /** A Gitea template repóval rendelkező missziók azonosítói (a repó neve a misszió UUID-ja) — #65 újrakulcsolás. */
+    @Query("SELECT m.id FROM Mission m WHERE m.templateRepositoryUrl IS NOT NULL "
+            + "AND m.templateRepositoryUrl <> 'PENDING_INITIALIZATION'")
+    List<UUID> findIdsWithTemplateRepository();
 }
