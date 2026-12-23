@@ -25,3 +25,8 @@ dist-ssr
 
 # Generált: a h5p-standalone dist másolata (scripts/copy-h5p-standalone.mjs)
 public/h5p-player/standalone/
+
+# Playwright
+test-results/
+playwright-report/
+e2e-playwright/.state.json
