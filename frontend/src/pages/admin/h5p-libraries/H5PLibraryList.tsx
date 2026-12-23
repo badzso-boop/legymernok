@@ -128,7 +128,7 @@ const H5PLibraryList: React.FC = () => {
                 <TableCell align="right">
                   {l.runnable ? (
                     <Switch checked={l.enabled} onChange={() => toggle(l)} disabled={busy}
-                      inputProps={{ "aria-label": t("h5pLibraries.toggle", { name: l.title }) }} />
+                      slotProps={{ input: { role: "switch", "aria-label": t("h5pLibraries.toggle", { name: l.title }) } }} />
                   ) : (
                     "—"
                   )}
