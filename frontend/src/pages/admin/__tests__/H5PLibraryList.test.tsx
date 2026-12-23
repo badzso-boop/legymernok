@@ -28,6 +28,7 @@ describe("H5PLibraryList", () => {
 
     await waitFor(() => expect(screen.getAllByTestId("h5p-library-row")).toHaveLength(2));
     const toggles = screen.getAllByRole("switch");
+    expect(toggles[0]).toHaveAccessibleName("h5pLibraries.toggle"); // a kapcsolónak neve is van
     expect(toggles).toHaveLength(1);
     fireEvent.click(toggles[0]);
     await waitFor(() => expect(h5pApi.setLibraryEnabled).toHaveBeenCalledWith("1", true));

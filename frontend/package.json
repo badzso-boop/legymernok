@@ -15,7 +15,8 @@
     "cy:run": "cypress run",
     "cy:open:integration": "cypress open --config-file cypress.integration.config.ts",
     "cy:integration": "cypress run --config-file cypress.integration.config.ts",
-    "test:e2e:ci": "start-server-and-test dev http://localhost:5173 cy:run"
+    "test:e2e:ci": "start-server-and-test dev http://localhost:5173 cy:run",
+    "e2e:pw": "playwright test"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -49,6 +50,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "^4.1.18",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.1",
