@@ -1185,4 +1185,57 @@ class MissionServiceTest {
 
         verify(giteaService).renameFile("legymernok_admin", "cadet-repo", "utils.js", "helpers.js", testUser);
     }
+
+    // ── #65: kadét-repó CI-eredménye ────────────────────────────────────────
+
+    @Test
+    void recordCadetVerification_success_recordsResultAndCompletes_butNeverTouchesTheMissionStatus() {
+        UUID missionId = UUID.randomUUID();
+        com.legymernok.backend.model.cadet.Cadet cadet = new com.legymernok.backend.model.cadet.Cadet();
+        cadet.setId(UUID.randomUUID());
+        cadet.setUsername("kadet");
+        com.legymernok.backend.model.mission.Mission mission = com.legymernok.backend.model.mission.Mission.builder().id(missionId).build();
+        com.legymernok.backend.model.ConnectTable.CadetMission cm = com.legymernok.backend.model.ConnectTable.CadetMission.builder()
+                .id(UUID.randomUUID()).cadet(cadet).mission(mission).build();
+        when(cadetRepository.findByUsername("kadet")).thenReturn(java.util.Optional.of(cadet));
+        when(cadetMissionRepository.findByCadetIdAndMissionId(cadet.getId(), missionId)).thenReturn(java.util.Optional.of(cm));
+
+        missionService.recordCadetVerification(missionId, "kadet", com.legymernok.backend.model.mission.VerificationStatus.SUCCESS);
+
+        org.mockito.ArgumentCaptor<com.legymernok.backend.model.mission.MissionResult> result =
+                org.mockito.ArgumentCaptor.forClass(com.legymernok.backend.model.mission.MissionResult.class);
+        verify(missionResultRepository).save(result.capture());
+        assertEquals(1.0, result.getValue().getScore());
+        assertSame(cadet, result.getValue().getCadet());
+        verify(cadetMissionRepository).upsertCompleted(cadet.getId(), missionId);
+        verify(streakService).recordActivity(cadet.getId());
+        verify(missionRepository, never()).save(any());
+    }
+
+    @Test
+    void recordCadetVerification_failure_recordsAZeroResult_withoutCompleting() {
+        UUID missionId = UUID.randomUUID();
+        com.legymernok.backend.model.cadet.Cadet cadet = new com.legymernok.backend.model.cadet.Cadet();
+        cadet.setId(UUID.randomUUID());
+        com.legymernok.backend.model.ConnectTable.CadetMission cm = com.legymernok.backend.model.ConnectTable.CadetMission.builder()
+                .id(UUID.randomUUID()).cadet(cadet).mission(com.legymernok.backend.model.mission.Mission.builder().id(missionId).build()).build();
+        when(cadetRepository.findByUsername("kadet")).thenReturn(java.util.Optional.of(cadet));
+        when(cadetMissionRepository.findByCadetIdAndMissionId(cadet.getId(), missionId)).thenReturn(java.util.Optional.of(cm));
+
+        missionService.recordCadetVerification(missionId, "kadet", com.legymernok.backend.model.mission.VerificationStatus.FAILED);
+
+        org.mockito.ArgumentCaptor<com.legymernok.backend.model.mission.MissionResult> result =
+                org.mockito.ArgumentCaptor.forClass(com.legymernok.backend.model.mission.MissionResult.class);
+        verify(missionResultRepository).save(result.capture());
+        assertEquals(0.0, result.getValue().getScore());
+        verify(cadetMissionRepository, never()).upsertCompleted(any(), any());
+        verify(missionRepository, never()).save(any());
+    }
+
+    @Test
+    void recordCadetVerification_unknownCadet_isIgnored() {
+        when(cadetRepository.findByUsername("ghost")).thenReturn(java.util.Optional.empty());
+        missionService.recordCadetVerification(UUID.randomUUID(), "ghost", com.legymernok.backend.model.mission.VerificationStatus.SUCCESS);
+        verify(missionResultRepository, never()).save(any());
+    }
 }
