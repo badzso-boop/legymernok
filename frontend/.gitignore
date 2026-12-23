@@ -26,6 +26,10 @@ dist-ssr
 # Generált: a h5p-standalone dist másolata (scripts/copy-h5p-standalone.mjs)
 public/h5p-player/standalone/
 
+# Cypress-futások kimenete
+cypress/screenshots/
+cypress/videos/
+
 # Playwright
 test-results/
 playwright-report/
