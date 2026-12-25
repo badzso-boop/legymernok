@@ -183,6 +183,15 @@ script futtatása szükséges, mielőtt a "python" nyelvű mission-létrehozás 
 környezetben — ez a PR csak a repo-beli forrástartalmat és a script frissítését adja, magát
 a live Gitea repót nem hozza létre automatikusan.
 
+**CI-verifikációs titok (#65):** a globális `MISSION_VERIFICATION_SECRET` SOHA nem kerül Gitea-repóba —
+minden admin-tulajdonú repó (misszió-template: neve a misszió UUID-ja; kadét: `cadet-<user>-<missionId>`) a
+`GiteaService.setVerificationSecret(repoName)`-mel a repónévből származtatott titkot kapja
+(`VerificationSecrets.forRepository`). Új repó-létrehozási útvonalon ezt kell hívni, nem a nyers
+`setRepositorySecret`-et. A globális titok csak HMAC-kulcs: rotálása után a repókat újra kell kulcsolni
+(`MISSION_VERIFICATION_REKEY_ON_STARTUP=true` egy újraindításra, `VerificationSecretRekeyService`). A régi
+repók globális titkát a `MISSION_VERIFICATION_ACCEPT_LEGACY_SECRET` (alapból `true`) engedi; újrakulcsolás
+után `false`.
+
 **Árva Gitea repo esetek — két különböző eredetű, mindkettő javítva:**
 - Ha a DB tranzakció megbukik a Gitea repo létrehozása után (pl. `startMission`/`ensureMissionRepository`
   közben), a repo maga szándékosan, helyesen jön létre, csak a followup DB-lépés bukik — ezt a

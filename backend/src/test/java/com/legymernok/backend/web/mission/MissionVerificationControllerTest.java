@@ -68,6 +68,25 @@ class MissionVerificationControllerTest {
     }
 
     @Test
+    void templateRun_withTheSecretDerivedFromTheMissionId_isAccepted_withOrWithoutRepositoryParam() throws Exception {
+        String templateSecret = VerificationSecrets.forRepository(GLOBAL, missionId.toString());
+        callback("SUCCESS", missionId.toString(), templateSecret).andExpect(status().isOk());
+        callback("FAILED", null, templateSecret).andExpect(status().isOk());
+        verify(missionService).updateMissionVerificationStatus(missionId, VerificationStatus.SUCCESS);
+        verify(missionService).updateMissionVerificationStatus(missionId, VerificationStatus.FAILED);
+    }
+
+    @Test
+    void aTemplateSecret_cannotReportForACadet_orForAnotherMission() throws Exception {
+        String templateSecret = VerificationSecrets.forRepository(GLOBAL, missionId.toString());
+        callback("SUCCESS", cadetRepo, templateSecret).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/mission-verification/{id}/callback", UUID.randomUUID()).param("status", "SUCCESS")
+                        .header("X-Verification-Secret", templateSecret))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(missionService);
+    }
+
+    @Test
     void cadetRun_recordsOnlyTheCadetsResult_andNeverTheMissionStatus() throws Exception {
         callback("FAILED", cadetRepo, VerificationSecrets.forRepository(GLOBAL, cadetRepo)).andExpect(status().isOk());
         verify(missionService).recordCadetVerification(missionId, "kadet", VerificationStatus.FAILED);

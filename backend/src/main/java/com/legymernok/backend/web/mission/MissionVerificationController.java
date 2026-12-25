@@ -16,8 +16,6 @@ import org.springframework.web.bind.annotation.*;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.UUID;
 
 @RestController
@@ -32,14 +30,19 @@ public class MissionVerificationController {
     @Value("${mission.verification.secret}")
     private String verificationSecret;
 
+    /**
+     * Elfogadjuk-e még a globális titkot (#65): a származtatott titkok előtt létrehozott repókban az volt. Ha minden repó
+     * újra van kulcsolva ({@code VerificationSecretRekeyService}), {@code false}-ra kell állítani.
+     */
+    @Value("${mission.verification.accept-legacy-secret:true}")
+    private boolean acceptLegacySecret;
+
     private static final int MAX_LOG_LINES = 200;
     private static final int MAX_LINE_LENGTH = 500;
     private static final String RESERVED_LOG_PREFIX = "[STATUS_UPDATED]";
 
-    private boolean isValidSecret(String secret) {
-        return MessageDigest.isEqual(
-                verificationSecret.getBytes(StandardCharsets.UTF_8),
-                secret.getBytes(StandardCharsets.UTF_8));
+    private boolean isLegacySecret(String secret) {
+        return acceptLegacySecret && VerificationSecrets.matches(verificationSecret, secret);
     }
 
     /**
@@ -68,14 +71,15 @@ public class MissionVerificationController {
     }
 
     /**
-     * A template-futás csak a globális titokkal hitelesíthet. A kadét-repó a saját, repónévből származtatott titkát
-     * kapja (VerificationSecrets); a #65 előtt létrehozott kadét-repóknak még a globális van, ezt is elfogadjuk.
+     * Minden repó a saját nevéből származtatott titkot kapja (VerificationSecrets): a template repó neve a misszió
+     * UUID-ja, a kadét-repóé a {@code repository} paraméter. Így egy kadét titka sem a template-futás, sem más kadét
+     * nevében nem hitelesít. A régi repók globális titkát csak {@code accept-legacy-secret=true} mellett fogadjuk el.
      */
-    private boolean isAuthorized(CallbackSource source, String repository, String secret) {
+    private boolean isAuthorized(UUID missionId, CallbackSource source, String repository, String secret) {
         if (secret == null) return false;
-        if (!source.isCadet()) return isValidSecret(secret);
-        return VerificationSecrets.matches(VerificationSecrets.forRepository(verificationSecret, repository), secret)
-                || isValidSecret(secret);
+        String repoName = source.isCadet() ? repository : missionId.toString();
+        return VerificationSecrets.matches(VerificationSecrets.forRepository(verificationSecret, repoName), secret)
+                || isLegacySecret(secret);
     }
 
     @PostMapping("/{missionId}/callback")
@@ -90,7 +94,7 @@ public class MissionVerificationController {
             log.warn("Verification callback for mission {} from an unrelated repository", missionId);
             return ResponseEntity.badRequest().build();
         }
-        if (!isAuthorized(source, repository, secret)) {
+        if (!isAuthorized(missionId, source, repository, secret)) {
             log.warn("Unauthorized access to mission verification callback for mission ID: {}. Invalid secret.", missionId);
             return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
         }
@@ -134,7 +138,7 @@ public class MissionVerificationController {
         if (source == null) {
             return ResponseEntity.badRequest().build();
         }
-        if (!isAuthorized(source, repository, secret)) {
+        if (!isAuthorized(missionId, source, repository, secret)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         if (source.isCadet()) {

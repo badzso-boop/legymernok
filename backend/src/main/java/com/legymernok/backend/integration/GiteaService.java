@@ -3,6 +3,7 @@ package com.legymernok.backend.integration;
 import com.legymernok.backend.exception.ExternalServiceException;
 import com.legymernok.backend.model.cadet.Cadet;
 import com.legymernok.backend.model.mission.MissionType;
+import com.legymernok.backend.service.mission.VerificationSecrets;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -287,8 +288,7 @@ public class GiteaService {
         // mission-verifier action 401-et kapna a callback-nél (#52).
         // A kadét-repó NEM a globális titkot kapja, hanem a repónévből származtatottat (#65): a kadét a saját
         // CI-jában látja (szerkesztheti a workflowt), így ezzel csak a SAJÁT repója nevében jelenthet eredményt.
-        setRepositorySecret(targetRepoName, "MISSION_VERIFICATION_SECRET",
-                com.legymernok.backend.service.mission.VerificationSecrets.forRepository(this.verificationSecretValue, targetRepoName));
+        setVerificationSecret(targetRepoName);
 
         uploadFiles(adminUsername, targetRepoName, cadetFiles, "Initial cadet copy", null);
     }
@@ -618,6 +618,16 @@ public class GiteaService {
         log.info("Renamed file {} -> {} in {}/{}", oldPath, newPath, repoOwner, repoName);
     }
 
+    /**
+     * Beállítja egy admin-tulajdonú repó CI-titkát ({@code MISSION_VERIFICATION_SECRET} Actions secret) a repónévből
+     * származtatott értékre (#65) — a globális titok így egyetlen repóba sem kerül, egy repó titka csak a saját nevében
+     * hitelesít. Idempotens: a Gitea PUT felülírja a meglévő értéket.
+     */
+    public void setVerificationSecret(String repoName) {
+        setRepositorySecret(repoName, "MISSION_VERIFICATION_SECRET",
+                VerificationSecrets.forRepository(this.verificationSecretValue, repoName));
+    }
+
     public void setRepositorySecret(String repoName, String secretName, String secretValue) {
         Map<String, String> body = new HashMap<>();
         body.put("data", secretValue);
@@ -717,7 +727,7 @@ public class GiteaService {
         // 1. Üres repó létrehozása az admin alatt
         String newRepoCloneUrl = createEmptyRepository(newRepoName, true);
 
-        setRepositorySecret(newRepoName, "MISSION_VERIFICATION_SECRET", this.verificationSecretValue);
+        setVerificationSecret(newRepoName);
 
         // 2. Template tartalmának másolása az új repóba
         copyRepositoryContents(sourceOwner, sourceRepoName, newRepoName);

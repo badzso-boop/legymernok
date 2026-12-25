@@ -266,9 +266,11 @@ public class MissionService {
 
         String repoName = mission.getId().toString();
         String repoUrl = giteaService.createEmptyRepository(repoName, true);
-        mission.setTemplateRepositoryUrl(repoUrl);
-        mission.setUpdatedAt(Instant.now());
         try {
+            // Titok nélkül a később feltöltött workflow callbackje 401-et kapna (#65).
+            giteaService.setVerificationSecret(repoName);
+            mission.setTemplateRepositoryUrl(repoUrl);
+            mission.setUpdatedAt(Instant.now());
             return missionRepository.save(mission);
         } catch (RuntimeException e) {
             deleteOrphanedGiteaRepository(repoName, e);

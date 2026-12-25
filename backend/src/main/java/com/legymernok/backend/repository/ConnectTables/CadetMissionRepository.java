@@ -36,4 +36,11 @@ public interface CadetMissionRepository extends JpaRepository<CadetMission, UUID
             """)
     void upsertCompleted(@org.springframework.data.repository.query.Param("cadetId") UUID cadetId,
                          @org.springframework.data.repository.query.Param("missionId") UUID missionId);
+
+    /**
+     * Minden kadét-munkarepó URL-je — #65 újrakulcsolás. Típusra szándékosan nem szűr: egy misszió típusa utólag
+     * változhat, a CODING-ként létrehozott repó titka pedig megmarad.
+     */
+    @Query("SELECT cm.repositoryUrl FROM CadetMission cm WHERE cm.repositoryUrl IS NOT NULL")
+    List<String> findAllRepositoryUrls();
 }
