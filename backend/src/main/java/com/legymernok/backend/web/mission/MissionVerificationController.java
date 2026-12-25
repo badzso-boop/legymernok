@@ -3,6 +3,7 @@ package com.legymernok.backend.web.mission;
 import com.legymernok.backend.model.mission.VerificationStatus;
 import com.legymernok.backend.service.mission.MissionLogService;
 import com.legymernok.backend.service.mission.MissionService;
+import com.legymernok.backend.service.mission.VerificationSecrets;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,13 +42,55 @@ public class MissionVerificationController {
                 secret.getBytes(StandardCharsets.UTF_8));
     }
 
+    /**
+     * Honnan jön a CI-futás (#65): a misszió saját template repójából, vagy egy kadét munkarepójából
+     * ({@code cadet-<username>-<missionId>}). A {@code repository} paramétert a mission-verifier action küldi;
+     * hiányában (régi verifier) template-futásnak tekintjük, mint eddig.
+     */
+    record CallbackSource(String cadetUsername) {
+        boolean isCadet() {
+            return cadetUsername != null;
+        }
+    }
+
+    /** @return a forrás, vagy null, ha a repónév nem ehhez a misszióhoz tartozik */
+    static CallbackSource resolveSource(UUID missionId, String repository) {
+        if (repository == null || repository.isBlank() || repository.equals(missionId.toString())) {
+            return new CallbackSource(null);
+        }
+        String prefix = "cadet-";
+        String suffix = "-" + missionId;
+        if (repository.startsWith(prefix) && repository.endsWith(suffix)
+                && repository.length() > prefix.length() + suffix.length()) {
+            return new CallbackSource(repository.substring(prefix.length(), repository.length() - suffix.length()));
+        }
+        return null;
+    }
+
+    /**
+     * A template-futás csak a globális titokkal hitelesíthet. A kadét-repó a saját, repónévből származtatott titkát
+     * kapja (VerificationSecrets); a #65 előtt létrehozott kadét-repóknak még a globális van, ezt is elfogadjuk.
+     */
+    private boolean isAuthorized(CallbackSource source, String repository, String secret) {
+        if (secret == null) return false;
+        if (!source.isCadet()) return isValidSecret(secret);
+        return VerificationSecrets.matches(VerificationSecrets.forRepository(verificationSecret, repository), secret)
+                || isValidSecret(secret);
+    }
+
     @PostMapping("/{missionId}/callback")
     public ResponseEntity<Void> handleVerificationCallback(
             @PathVariable UUID missionId,
             @RequestParam String status,
+            @RequestParam(required = false) String repository,
             @RequestHeader("X-Verification-Secret") String secret) {
 
-        if (!isValidSecret(secret)) {
+        CallbackSource source = resolveSource(missionId, repository);
+        if (source == null) {
+            log.warn("Verification callback for mission {} from an unrelated repository", missionId);
+            return ResponseEntity.badRequest().build();
+        }
+        if (!isAuthorized(source, repository, secret)) {
             log.warn("Unauthorized access to mission verification callback for mission ID: {}. Invalid secret.", missionId);
             return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
         }
@@ -58,6 +101,17 @@ public class MissionVerificationController {
         } catch (IllegalArgumentException e) {
             log.warn("Invalid verification status '{}' received for mission {}", status, missionId);
             return ResponseEntity.badRequest().build();
+        }
+
+        if (source.isCadet()) {
+            // A kadét futása CSAK a saját eredményét érinti, a misszió globális státuszát nem (#65).
+            if (verificationStatus != VerificationStatus.SUCCESS && verificationStatus != VerificationStatus.FAILED) {
+                return ResponseEntity.badRequest().build();
+            }
+            log.info("Received cadet verification callback for mission {} (cadet '{}'): {}",
+                    missionId, source.cadetUsername(), verificationStatus);
+            missionService.recordCadetVerification(missionId, source.cadetUsername(), verificationStatus);
+            return ResponseEntity.ok().build();
         }
 
         log.info("Received verification callback for mission {}: {}", missionId, verificationStatus);
@@ -72,11 +126,21 @@ public class MissionVerificationController {
     @PostMapping(value = "/{missionId}/logs", consumes = MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<Void> streamLogs(
             @PathVariable UUID missionId,
+            @RequestParam(required = false) String repository,
             @RequestHeader("X-Verification-Secret") String secret,
             HttpServletRequest request) {
 
-        if (!isValidSecret(secret)) {
+        CallbackSource source = resolveSource(missionId, repository);
+        if (source == null) {
+            return ResponseEntity.badRequest().build();
+        }
+        if (!isAuthorized(source, repository, secret)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (source.isCadet()) {
+            // A misszió közös topicját a Forge-szerkesztő (a misszió szerzője) figyeli: egy kadét tesztkimenete nem
+            // kerülhet oda (#65). Kadét-oldali élő log-nézet még nincs, ezért a streamet itt nem továbbítjuk.
+            return ResponseEntity.ok().build();
         }
 
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(request.getInputStream()))) {

@@ -11,6 +11,9 @@ inputs:
   mission_id:
     description: "The UUID of the mission"
     required: true
+  repository:
+    description: "The repository name this run belongs to (default: the runner's GITHUB_REPOSITORY)"
+    required: false
   test_command:
     description: "Shell command that runs the mission's tests"
     required: false

@@ -14,6 +14,11 @@ async function run() {
   const secret = process.env.INPUT_VERIFICATION_SECRET;
   const missionId = process.env.INPUT_MISSION_ID;
   const testCommand = process.env.INPUT_TEST_COMMAND || "npm test";
+  // Melyik repóból fut (#65): a misszió template repója, vagy egy kadét munkarepója
+  // ("cadet-<username>-<missionId>"). A backend ez alapján dönti el, hogy a misszió globális
+  // státuszát vagy a kadét saját eredményét írja.
+  const repository = (process.env.INPUT_REPOSITORY || process.env.GITHUB_REPOSITORY || "").split("/").pop();
+  const repositoryQuery = repository ? `repository=${encodeURIComponent(repository)}` : "";
 
   if (!missionId || !secret) {
     console.error("[SYSTEM] Missing mission_id or verification_secret");
@@ -35,7 +40,7 @@ async function run() {
   };
 
   const logReq = http.request(
-    `${backendUrl}/api/mission-verification/${missionId}/logs`,
+    `${backendUrl}/api/mission-verification/${missionId}/logs${repositoryQuery ? `?${repositoryQuery}` : ""}`,
     logOptions,
   );
   logReq.on("error", (err) =>
@@ -68,7 +73,7 @@ async function run() {
     console.log(`\n--- [SYSTEM] Tests finished with status: ${status} ---`);
 
     // 3. CALLBACK KÜLDÉSE (Várakozással!)
-    const callbackUrl = `${backendUrl}/api/mission-verification/${missionId}/callback?status=${status}`;
+    const callbackUrl = `${backendUrl}/api/mission-verification/${missionId}/callback?status=${status}${repositoryQuery ? `&${repositoryQuery}` : ""}`;
 
     const sendCallback = () => {
       return new Promise((resolve) => {

@@ -12,6 +12,7 @@ import com.legymernok.backend.integration.GiteaService;
 import com.legymernok.backend.model.ConnectTable.CadetMission;
 import com.legymernok.backend.model.cadet.Cadet;
 import com.legymernok.backend.model.mission.Mission;
+import com.legymernok.backend.model.mission.MissionResult;
 import com.legymernok.backend.model.mission.MissionStatus;
 import com.legymernok.backend.model.mission.MissionType;
 import com.legymernok.backend.model.mission.VerificationStatus;
@@ -799,6 +800,43 @@ public class MissionService {
         // is számít aktivitásnak — lásd plans/frontend_redesign_2026.md 7.1.
         if (newStatus == VerificationStatus.SUCCESS && mission.getOwner() != null) {
             streakService.recordActivity(mission.getOwner().getId());
+        }
+    }
+
+    /**
+     * Egy kadét munkarepójának CI-eredménye (#65): a misszió globális {@code verificationStatus}-a NEM változik;
+     * a kadétnak egy {@link MissionResult} sor készül (1/1 vagy 0/1), sikernél a {@code CadetMission} teljesített
+     * lesz és a sorozata nő. Ha a kadét vagy a missziója nem ismert (pl. törölt kadét régi futása), nem történik semmi.
+     */
+    @Transactional
+    public void recordCadetVerification(UUID missionId, String cadetUsername, VerificationStatus status) {
+        Optional<Cadet> cadet = cadetRepository.findByUsername(cadetUsername);
+        Optional<CadetMission> cadetMission = cadet.flatMap(c -> cadetMissionRepository.findByCadetIdAndMissionId(c.getId(), missionId));
+        if (cadetMission.isPresent() && cadetMission.get().getMission().getMissionType() != MissionType.CODING) {
+            // Csak a CODING-missziónak van CI-je — más típust (kvíz, H5P) így nem lehet megkerülni.
+            log.warn("Cadet verification for non-CODING mission {} — ignored", missionId);
+            return;
+        }
+        if (cadetMission.isEmpty()) {
+            log.warn("Cadet verification for unknown cadet/mission (mission {}, cadet '{}') — ignored", missionId, cadetUsername);
+            return;
+        }
+        boolean passed = status == VerificationStatus.SUCCESS;
+        Instant now = Instant.now();
+        missionResultRepository.save(MissionResult.builder()
+                .cadet(cadet.get())
+                .mission(cadetMission.get().getMission())
+                .score(passed ? 1.0 : 0.0)
+                .maxScore(1.0)
+                .percentage(passed ? 100.0 : 0.0)
+                .detailedAnswers("{\"source\":\"CI\",\"status\":\"" + status.name() + "\"}")
+                .isLate(false)
+                .completedAt(now)
+                .submissionHash("ci-" + cadetMission.get().getId() + "-" + now.toEpochMilli())
+                .build());
+        if (passed) {
+            cadetMissionRepository.upsertCompleted(cadet.get().getId(), missionId);
+            streakService.recordActivity(cadet.get().getId());
         }
     }
 

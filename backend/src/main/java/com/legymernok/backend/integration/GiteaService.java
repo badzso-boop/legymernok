@@ -285,7 +285,10 @@ public class GiteaService {
         // (uploadFiles) nem CI-secreteket, csak fájlokat másol. Enélkül a
         // CI job "verification_secret" inputja üres lenne, és a
         // mission-verifier action 401-et kapna a callback-nél (#52).
-        setRepositorySecret(targetRepoName, "MISSION_VERIFICATION_SECRET", this.verificationSecretValue);
+        // A kadét-repó NEM a globális titkot kapja, hanem a repónévből származtatottat (#65): a kadét a saját
+        // CI-jában látja (szerkesztheti a workflowt), így ezzel csak a SAJÁT repója nevében jelenthet eredményt.
+        setRepositorySecret(targetRepoName, "MISSION_VERIFICATION_SECRET",
+                com.legymernok.backend.service.mission.VerificationSecrets.forRepository(this.verificationSecretValue, targetRepoName));
 
         uploadFiles(adminUsername, targetRepoName, cadetFiles, "Initial cadet copy", null);
     }

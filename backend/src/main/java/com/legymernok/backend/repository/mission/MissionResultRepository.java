@@ -17,7 +17,9 @@ public interface MissionResultRepository extends JpaRepository<MissionResult, UU
 
     Optional<MissionResult> findByMissionIdAndCadetIdAndSubmissionHash(UUID missionId, UUID cadetId, String submissionHash);
 
-    List<MissionResult> findTop20ByCadet_IdInOrderByCompletedAtDesc(List<UUID> cadetIds);
+    // A CODING-missziók CI-eredményei (#65) nem kvíz-események: minden push egy sort ír, a feedet elárasztanák.
+    List<MissionResult> findTop20ByCadet_IdInAndMission_MissionTypeNotOrderByCompletedAtDesc(
+            List<UUID> cadetIds, com.legymernok.backend.model.mission.MissionType excludedType);
 
     void deleteAllByMissionId(UUID missionId);
 
