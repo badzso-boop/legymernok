@@ -94,6 +94,26 @@ class H5PPlayControllerSecurityTest {
                 .andExpect(content().contentType("image/png"));
     }
 
+    /** Valódi (JWT-s) belépéssel: a fájl végén futó aszinkron dispatch már nem hordoz bejelentkezést. */
+    @Test
+    void media_withJwt_completesTheAsyncDispatch() throws Exception {
+        when(jwtService.extractUsername("tok")).thenReturn("kadet");
+        org.springframework.security.core.userdetails.UserDetails cadet =
+                org.springframework.security.core.userdetails.User.withUsername("kadet").password("x").authorities("mission:read").build();
+        when(userDetailsService.loadUserByUsername("kadet")).thenReturn(cadet);
+        when(jwtService.isTokenValid("tok", cadet)).thenReturn(true);
+        when(playService.openMedia(missionId, "images/a.png"))
+                .thenReturn(new H5PPlayService.MediaFile(new ByteArrayInputStream(new byte[]{1, 2}), "image/png"));
+
+        MvcResult result = mockMvc.perform(get("/api/h5p/missions/{id}/media", missionId).param("path", "images/a.png")
+                        .header("Authorization", "Bearer tok"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        mockMvc.perform(asyncDispatch(result))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(new byte[]{1, 2}));
+    }
+
     @Test
     void media_anonymous_isRejected() throws Exception {
         mockMvc.perform(get("/api/h5p/missions/{id}/media", missionId).param("path", "a.png"))
