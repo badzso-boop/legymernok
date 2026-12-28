@@ -33,7 +33,7 @@ LOX-tartályban. Csomópontok: videó a telemetriáról → kérdés: „Mit tes
 | `…content[]` (min 1) | group | a gráf csomópontjai; **csomópont-azonosító = tömb-index** (0 = kezdő) |
 | `…content[].type` | library | `H5P.BranchingQuestion 1.0`, `CoursePresentation 1.27`, `AdvancedText 1.1`, `Image 1.1`, `ImageHotspots 1.11`, `InteractiveVideo 1.28`, `Video 1.6` |
 | `…content[].nextContentId` | number | következő csomópont indexe; **`-1` = befejezés**; kérdés-csomópontnál nem használt |
-| BranchingQuestion `params.branchingQuestion` | `{question, alternatives[]}` | minden `alternatives[i]` = `{text, nextContentId, feedback{title, subtitle, image, endScreenScore}}` (a `H5P.BranchingQuestion` library semantics-a nincs a letöltött referenciában — ld. 10.) |
+| BranchingQuestion `params.branchingQuestion` | `{question, alternatives[]}` | minden `alternatives[i]` = `{text, nextContentId, feedback{title, subtitle, image, endScreenScore}}` (ellenőrizve: [`h5p-branching-question/semantics.json`](https://github.com/h5p/h5p-branching-question/blob/master/semantics.json)) |
 | `…content[].feedback` | `{title, subtitle, image, endScreenScore}` | ha `nextContentId = -1`: ez lesz az **egyedi befejező képernyő**; különben köztes visszajelzés |
 | `…content[].showContentTitle` | boolean | cím a felső sávban |
 | `…content[].forceContentFinished` | `useBehavioural`/`enabled`/`disabled` | „csak befejezés után tovább” felülírás |
@@ -137,12 +137,10 @@ Egy csomópont = egy teljes képernyős „jelenet”; a gyermek a rekurzív `H5
 |---|---|---|
 | `no-score` (default) | 0 | 0 → csak `completed` (befejezés elérve); XP teljesítésért |
 | `static-end-score` | az elért befejezés `endScreenScore`-ja (egyedi `feedback.endScreenScore` vagy az `endScreens[0]`-é) | az összes befejezés közül a legnagyobb `endScreenScore` |
-| `dynamic-score` | Σ a bejárt út során választott alternatívák / bejárt csomópontok `feedback.endScreenScore`-ja **+**, ha `includeInteractionsScores`, Σ a gyermek-feladatok `getScore()`-ja | a legnagyobb pontú út összege (gyermek-maxokkal együtt, ha `includeInteractionsScores`) |
+| `dynamic-score` | Σ a bejárt út során választott alternatívák / bejárt csomópontok `feedback.endScreenScore`-ja **+**, ha `includeInteractionsScores`, Σ a gyermek-feladatok `getScore()`-ja | a **bejárt út** maximuma: Σ a bejárt kérdések legjobb alternatívája + a bejárt csomópontok pontja (gyermek-maxokkal együtt, ha `includeInteractionsScores`) — a hivatalos `scoring.js` `calculateDynamicMaxScore()` szerint |
 
-- `includeInteractionsScores` a `static-end-score`-nál is hozzáadja a gyermek-pontokat (a hivatalos
-  leírás szerint „scores from interactive videos will be added to the total”).
-- **Hurok kezelése dinamikus max-nál:** a max-út számítás egyszerű utakon (csomópont-ismétlés nélkül)
-  történik — DFS `visited` halmazzal; ha a hivatalos lejátszó ettől eltér, az import-teszt dönt (ld. 10.).
+- `includeInteractionsScores` csak `dynamic-score` mellett számít (a hivatalos `scoring.js` szerint).
+- **Hurok:** egy csomópont egyszer számít, az utolsó választással (`addLibraryScore`).
 - Visszalépés után új választásnál a korábbi ág pontjai **törlődnek** (a pontszám mindig az aktuális
   út függvénye).
 - `answers`: `{ path: [nodeIndex, altIndex?][], endNode }` — analitikához (melyik befejezés hányszor).
@@ -274,12 +272,6 @@ fülek a fejlécben). Egyedi widget: `branchingScenario` → `BranchingGraphEdit
 
 ## 10. Nyitott kérdések / edge case-ek
 
-- A **`H5P.BranchingQuestion`** library semantics-a nincs a letöltött referenciában
-  (`docs/reference/h5p/content-types/`) — a 2. pontbeli mezőnevek (`alternatives[].nextContentId`,
-  `feedback`) a hivatalos editor ismert szerkezetéből jönnek; implementálás előtt le kell tölteni és
-  ellenőrizni.
-- Dinamikus max-pontszám hurkokkal és a hivatalos lejátszó pontos számítása — import-teszt egy hurkos
-  valódi `.h5p`-vel.
 - Visszalépés után a gyermek-feladat állapota: megmarad (a hivatalos `contentBehaviour` szerint) vagy
   reset? Javaslat: megmarad, de a pontszám az aktuális útból számolódik.
 - Nagyon nagy gráf (50+ csomópont): React Flow teljesítmény rendben, de a mobil fa-nézet hosszú →
