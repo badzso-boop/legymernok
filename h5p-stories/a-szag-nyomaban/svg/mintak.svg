@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675"><defs><radialGradient id="g"><stop offset="0" stop-color="#ffd84a" stop-opacity=".6"/><stop offset="1" stop-color="#ffd84a" stop-opacity="0"/></radialGradient></defs><rect width="1200" height="675" fill="#0c1122"/><rect x="30" y="30" width="1140" height="615" rx="24" fill="#131b33" stroke="#33436e" stroke-width="4"/>
+<g font-family="Segoe UI, Arial, sans-serif" font-weight="700"><text x="740" y="98" font-size="34" fill="#9fb2e8" text-anchor="middle">Melyik receptor jelez?</text>
+<g transform="translate(120 205)"><path d="M-34-26Q-24 34 40 26Q46 20 38 15Q-4 14-20-30Q-30-36-34-26Z" fill="#ffd84a" stroke="#8a6d10" stroke-width="4"/></g><text x="185" y="217" font-size="34" fill="#fff">BANÁN</text>
+<circle cx="480" cy="205" r="78" fill="url(#g)"/>
+<circle cx="480" cy="205" r="44" fill="#ffd84a" stroke="#fff3c0" stroke-width="5" /><text x="480" y="220" font-size="42" text-anchor="middle" fill="#231a00">1</text>
+<circle cx="620" cy="205" r="44" fill="none" stroke="#46568a" stroke-width="5" stroke-dasharray="10 8"/><text x="620" y="220" font-size="42" text-anchor="middle" fill="#6377b3">2</text>
+<circle cx="760" cy="205" r="78" fill="url(#g)"/>
+<circle cx="760" cy="205" r="44" fill="#ffd84a" stroke="#fff3c0" stroke-width="5" /><text x="760" y="220" font-size="42" text-anchor="middle" fill="#231a00">3</text>
+<circle cx="900" cy="205" r="78" fill="url(#g)"/>
+<circle cx="900" cy="205" r="44" fill="#ffd84a" stroke="#fff3c0" stroke-width="5" /><text x="900" y="220" font-size="42" text-anchor="middle" fill="#231a00">4</text>
+<circle cx="1040" cy="205" r="44" fill="none" stroke="#46568a" stroke-width="5" stroke-dasharray="10 8"/><text x="1040" y="220" font-size="42" text-anchor="middle" fill="#6377b3">5</text>
+<path d="M70 288H1130" stroke="#26335a" stroke-width="3"/>
+<g transform="translate(120 370)"><g fill="#e8c79a" stroke="#8a6338" stroke-width="4"><ellipse cx="-10" cy="4" rx="27" ry="22"/><circle cx="23" cy="-15" r="14"/><circle cx="27" cy="19" r="9"/></g></g><text x="185" y="382" font-size="34" fill="#fff">ÉLESZTŐ</text>
+<circle cx="480" cy="370" r="44" fill="none" stroke="#46568a" stroke-width="5" stroke-dasharray="10 8"/><text x="480" y="385" font-size="42" text-anchor="middle" fill="#6377b3">1</text>
+<circle cx="620" cy="370" r="78" fill="url(#g)"/>
+<circle cx="620" cy="370" r="44" fill="#ffd84a" stroke="#fff3c0" stroke-width="5" /><text x="620" y="385" font-size="42" text-anchor="middle" fill="#231a00">2</text>
+<circle cx="760" cy="370" r="44" fill="none" stroke="#46568a" stroke-width="5" stroke-dasharray="10 8"/><text x="760" y="385" font-size="42" text-anchor="middle" fill="#6377b3">3</text>
+<circle cx="900" cy="370" r="44" fill="none" stroke="#46568a" stroke-width="5" stroke-dasharray="10 8"/><text x="900" y="385" font-size="42" text-anchor="middle" fill="#6377b3">4</text>
+<circle cx="1040" cy="370" r="78" fill="url(#g)"/>
+<circle cx="1040" cy="370" r="44" fill="#ffd84a" stroke="#fff3c0" stroke-width="5" /><text x="1040" y="385" font-size="42" text-anchor="middle" fill="#231a00">5</text>
+<path d="M70 453H1130" stroke="#26335a" stroke-width="3"/>
+<g transform="translate(120 535)"><path d="M-15-14H15L22 34H-22Z" fill="#5da9e8" stroke="#1d4f7c" stroke-width="4"/><path d="M-6-36H6L11-14H-11Z" fill="#f05a4a" stroke="#7c1d1d" stroke-width="4"/></g><text x="185" y="547" font-size="34" fill="#fff">RAGASZTÓ</text>
+<circle cx="480" cy="535" r="78" fill="url(#g)"/>
+<circle cx="480" cy="535" r="44" fill="#ffd84a" stroke="#fff3c0" stroke-width="5" /><text x="480" y="550" font-size="42" text-anchor="middle" fill="#231a00">1</text>
+<circle cx="620" cy="535" r="44" fill="none" stroke="#46568a" stroke-width="5" stroke-dasharray="10 8"/><text x="620" y="550" font-size="42" text-anchor="middle" fill="#6377b3">2</text>
+<circle cx="760" cy="535" r="44" fill="none" stroke="#46568a" stroke-width="5" stroke-dasharray="10 8"/><text x="760" y="550" font-size="42" text-anchor="middle" fill="#6377b3">3</text>
+<circle cx="900" cy="535" r="78" fill="url(#g)"/>
+<circle cx="900" cy="535" r="44" fill="#ffd84a" stroke="#fff3c0" stroke-width="5" /><text x="900" y="550" font-size="42" text-anchor="middle" fill="#231a00">4</text>
+<circle cx="1040" cy="535" r="78" fill="url(#g)"/>
+<circle cx="1040" cy="535" r="44" fill="#ffd84a" stroke="#fff3c0" stroke-width="5" /><text x="1040" y="550" font-size="42" text-anchor="middle" fill="#231a00">5</text>
+</g></svg>

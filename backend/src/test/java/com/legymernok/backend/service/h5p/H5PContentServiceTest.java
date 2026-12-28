@@ -423,7 +423,7 @@ class H5PContentServiceTest {
         loginAs(owner, "h5p:edit");
         SaveH5PContentRequest request = SaveH5PContentRequest.builder()
                 .mainLibrary("H5P.BranchingScenario").title("Történet")
-                .content(objectMapper.readTree(getClass().getResourceAsStream("/h5p/a-szag-nyomaban.content.json")))
+                .content(objectMapper.readTree(Path.of("../h5p-stories/a-szag-nyomaban/content/content.json").toFile()))
                 .build();
         when(contentRepository.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
 
@@ -434,7 +434,7 @@ class H5PContentServiceTest {
         assertThat(saved.getValue().getMajorVersion()).isEqualTo(1);
         assertThat(saved.getValue().getMinorVersion()).isEqualTo(11);
         assertThat(objectMapper.readTree(saved.getValue().getH5pJson()).path("preloadedDependencies").findValuesAsText("machineName"))
-                .containsExactlyInAnyOrder("H5P.BranchingScenario", "H5P.AdvancedText", "H5P.BranchingQuestion");
+                .containsExactlyInAnyOrder("H5P.BranchingScenario", "H5P.AdvancedText", "H5P.BranchingQuestion", "H5P.Image");
 
         SaveH5PContentRequest broken = SaveH5PContentRequest.builder()
                 .mainLibrary("H5P.BranchingScenario").title("Történet")

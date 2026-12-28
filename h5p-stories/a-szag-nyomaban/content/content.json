@@ -3,7 +3,17 @@
     "title": "A szag nyomában",
     "startScreen": {
       "startScreenTitle": "A szag nyomában",
-      "startScreenSubtitle": "Banánszag egy űrhajón, ahol nincs banán. Derítsd ki, honnan jön!"
+      "startScreenSubtitle": "Banánszag egy űrhajón, ahol nincs banán. Derítsd ki, honnan jön!",
+      "startScreenImage": {
+        "path": "images/kabin-b7e41f0c.png",
+        "mime": "image/png",
+        "width": 1200,
+        "height": 675,
+        "copyright": {
+          "license": "U"
+        }
+      },
+      "startScreenAltText": "Hálófülke egy űrhajón: az ajtón sárga illatcsík kígyózik be, egy gyerek épp felébred."
     },
     "endScreens": [
       {
@@ -141,7 +151,7 @@
         "showContentTitle": true,
         "forceContentFinished": "useBehavioural",
         "contentBehaviour": "useBehavioural",
-        "nextContentId": 6,
+        "nextContentId": 20,
         "feedback": {}
       },
       {
@@ -287,7 +297,7 @@
         "showContentTitle": true,
         "forceContentFinished": "useBehavioural",
         "contentBehaviour": "useBehavioural",
-        "nextContentId": 12,
+        "nextContentId": 21,
         "feedback": {}
       },
       {
@@ -295,7 +305,7 @@
           "library": "H5P.BranchingQuestion 1.0",
           "params": {
             "branchingQuestion": {
-              "question": "<p>A folyosón mind az öt receptor jelez: 1, 2, 3, 4, 5. Melyik két szag keveredik?</p>",
+              "question": "<p>A folyosón mind az öt receptor jelez: 1, 2, 3, 4, 5. Melyik két szag keveredik?</p><p>Banán: 1, 3, 4 · Élesztő: 2, 5 · Ragasztó: 1, 4, 5</p>",
               "alternatives": [
                 {
                   "text": "Banán és élesztő",
@@ -457,7 +467,16 @@
                   "feedback": {
                     "title": "Rejtély megoldva!",
                     "subtitle": "<p>Az elszívó felzúg, a lámpa pirosról sárgára, majd zöldre vált. Most már bemehettek: az élesztős tartály fedele félrecsúszott, onnan szökött ki minden. Luca rögzíti a fedelet.</p><p><strong>Amit ma megfejtettél:</strong> a szag molekulákból áll, a receptoraid mintázatként ismerik fel, a receptorok receptje pedig a génjeidben van. És azt is tudod, mikor kell az orrod helyett a műszernek hinned.</p><p><em>Az élesztő naplójában találsz egy furcsa bejegyzést: „ATF1 – extra példányok beépítve.” Valaki átírta a receptet? Folytatása következik…</em></p>",
-                    "endScreenScore": 3
+                    "endScreenScore": 3,
+                    "image": {
+                      "path": "images/labor-94c2a7e3.png",
+                      "mime": "image/png",
+                      "width": 1200,
+                      "height": 675,
+                      "copyright": {
+                        "license": "U"
+                      }
+                    }
                   }
                 },
                 {
@@ -500,6 +519,66 @@
         "forceContentFinished": "useBehavioural",
         "contentBehaviour": "useBehavioural",
         "nextContentId": 18,
+        "feedback": {}
+      },
+      {
+        "type": {
+          "library": "H5P.Image 1.1",
+          "params": {
+            "contentName": "Image",
+            "file": {
+              "path": "images/orr-3da95c72.png",
+              "mime": "image/png",
+              "width": 1200,
+              "height": 675,
+              "copyright": {
+                "license": "U"
+              }
+            },
+            "alt": "Rajz az orr belsejéről: egy illatmolekula lebeg a nyálkaréteg felett, alatta szaglósejtek és receptorok várják.",
+            "decorative": false
+          },
+          "metadata": {
+            "title": "Az orrod belseje",
+            "license": "U",
+            "contentType": "Image"
+          }
+        },
+        "showContentTitle": true,
+        "proceedButtonText": "Tovább",
+        "forceContentFinished": "useBehavioural",
+        "contentBehaviour": "useBehavioural",
+        "nextContentId": 6,
+        "feedback": {}
+      },
+      {
+        "type": {
+          "library": "H5P.Image 1.1",
+          "params": {
+            "contentName": "Image",
+            "file": {
+              "path": "images/mintak-e08f6b1d.png",
+              "mime": "image/png",
+              "width": 1200,
+              "height": 675,
+              "copyright": {
+                "license": "U"
+              }
+            },
+            "alt": "Melyik receptor jelez? Banán: 1, 3, 4. Élesztő: 2, 5. Ragasztó: 1, 4, 5.",
+            "decorative": false
+          },
+          "metadata": {
+            "title": "Bit szagtára",
+            "license": "U",
+            "contentType": "Image"
+          }
+        },
+        "showContentTitle": true,
+        "proceedButtonText": "Tovább",
+        "forceContentFinished": "useBehavioural",
+        "contentBehaviour": "useBehavioural",
+        "nextContentId": 12,
         "feedback": {}
       }
     ],

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
+<defs>
+<linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2440"/><stop offset="1" stop-color="#0c1122"/></linearGradient>
+<linearGradient id="s" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#ffd84a" stop-opacity=".95"/><stop offset="1" stop-color="#ffd84a" stop-opacity="0"/></linearGradient>
+<linearGradient id="d" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6b5a1e"/><stop offset="1" stop-color="#b8962c"/></linearGradient>
+<radialGradient id="sp"><stop offset="0" stop-color="#17306b"/><stop offset="1" stop-color="#050a1c"/></radialGradient>
+<filter id="b" x="-10%" y="-60%" width="120%" height="220%"><feGaussianBlur stdDeviation="7"/></filter></defs>
+<rect width="1200" height="675" fill="url(#w)"/>
+<path d="M0 530H1200V675H0Z" fill="#080c18"/><path d="M0 530H1200" stroke="#33436e" stroke-width="4"/>
+<g stroke="#2a3860" stroke-width="3" fill="none"><path d="M330 0V530M700 0V530M330 90H700M0 90H330"/></g>
+<!-- ablak -->
+<circle cx="515" cy="235" r="112" fill="#3a4a78"/><circle cx="515" cy="235" r="94" fill="url(#sp)"/>
+<g fill="#fff"><circle cx="470" cy="190" r="3"/><circle cx="552" cy="178" r="2"/><circle cx="575" cy="250" r="3"/><circle cx="450" cy="262" r="2"/><circle cx="520" cy="296" r="2.5"/><circle cx="500" cy="215" r="2"/></g>
+<circle cx="548" cy="272" r="22" fill="#d9774a"/><path d="M526 266q22 10 44 2" stroke="#f0a878" stroke-width="4" fill="none"/>
+<!-- ajtó -->
+<rect x="905" y="95" width="215" height="435" rx="22" fill="#33436e"/><rect x="925" y="115" width="175" height="415" rx="12" fill="#101830"/>
+<rect x="1010" y="115" width="90" height="415" rx="8" fill="url(#d)"/>
+<!-- ágy és gyerek -->
+<rect x="70" y="430" width="420" height="34" rx="10" fill="#4b5d92"/><rect x="85" y="464" width="22" height="66" fill="#33436e"/><rect x="452" y="464" width="22" height="66" fill="#33436e"/>
+<rect x="86" y="388" width="110" height="46" rx="20" fill="#c9d4f5"/>
+<path d="M205 432q8-70 90-72q120 2 188 72Z" fill="#5d78c9"/><path d="M262 432q18-46 72-56M352 432q8-34 46-40" stroke="#4a62ab" stroke-width="5" fill="none"/>
+<path d="M190 432q-6-86 46-92q48 4 46 92Z" fill="#e8743b"/>
+<circle cx="236" cy="288" r="50" fill="#f2c29b"/><path d="M186 288q-6-62 52-60q56 0 50 54q-22-26-50-28q-30 2-52 34Z" fill="#4a2e22"/>
+<circle cx="254" cy="286" r="6" fill="#26170f"/><path d="M246 270q9-6 18 0" stroke="#4a2e22" stroke-width="4" fill="none"/><path d="M283 288q14 6 2 14" fill="#f2c29b" stroke="#d99f74" stroke-width="3"/><path d="M252 313q10 6 20 0" stroke="#a65b3e" stroke-width="4" fill="none" stroke-linecap="round"/>
+<!-- illatcsík -->
+<g fill="none" stroke="url(#s)" stroke-linecap="round"><path d="M1040 330C930 250 860 420 740 350S560 330 460 350S340 310 300 300" stroke-width="44" opacity=".35" filter="url(#b)"/><path d="M1040 320C930 240 860 410 740 340S560 320 460 342S340 306 306 298" stroke-width="10"/><path d="M1040 360C940 290 860 450 745 385S580 365 480 380" stroke-width="6"/></g>
+<g fill="#ffd84a"><circle cx="820" cy="330" r="7"/><circle cx="690" cy="372" r="6"/><circle cx="610" cy="318" r="5"/><circle cx="520" cy="362" r="5"/><circle cx="410" cy="318" r="4"/></g>
+<!-- óra -->
+<rect x="745" y="150" width="120" height="50" rx="8" fill="#050a14" stroke="#33436e" stroke-width="3"/><text x="805" y="185" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="700" fill="#5ff0a0" text-anchor="middle">5:40</text>
+</svg>

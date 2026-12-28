@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import java.io.InputStream;
+import java.nio.file.Path;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -361,9 +361,7 @@ class BranchingScenarioScorerTest {
     @ParameterizedTest
     @CsvSource({"Előbb megnézem,Kintről,3,true", "Lezárom,,2,false", "Bemegyek,,1,false"})
     void smellStory_everyEndingIsReachable(String atTheDoor, String atTheEnd, int score, boolean passed) throws Exception {
-        try (InputStream in = getClass().getResourceAsStream("/h5p/a-szag-nyomaban.content.json")) {
-            content = (ObjectNode) om.readTree(in);
-        }
+        content = (ObjectNode) om.readTree(Path.of("../h5p-stories/a-szag-nyomaban/content/content.json").toFile());
         scorer.validateContent(content);
         state = scorer.newSessionState(content);
 
