@@ -26,6 +26,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
 
+    /**
+     * Streamelt válasz (H5P-média, export) végén a konténer ASYNC dispatch-csel újra végigmegy a láncon; a
+     * stateless kontextus addigra üres, ezért itt is azonosítani kell a kérést — különben a válasz nem zárul le.
+     */
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
+
     @Override
     protected void doFilterInternal(
             @NonNull HttpServletRequest request,
