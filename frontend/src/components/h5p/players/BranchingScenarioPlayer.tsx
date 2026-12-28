@@ -108,8 +108,12 @@ const BranchingScenarioPlayer: React.FC<H5PPlayerProps<BranchingContent>> = ({
     try {
       const attempt = await onSubmit({});
       if (mounted.current) setResult(attempt);
-    } catch {
-      if (mounted.current) setError(true);
+    } catch (err) {
+      if (!mounted.current) return;
+      // 400: a munkamenet már lezárult (másik fül beküldte, a válasz elveszett) → az állás újratöltése.
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 400 && onRestart) onRestart();
+      else setError(true);
     } finally {
       if (mounted.current) setBusy(false);
     }

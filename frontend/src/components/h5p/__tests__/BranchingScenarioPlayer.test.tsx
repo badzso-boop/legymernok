@@ -132,6 +132,13 @@ describe("BranchingScenarioPlayer", () => {
     expect(onSubmit).toHaveBeenCalledTimes(2);
   });
 
+  it("reloads when the submit is rejected because the session is already closed (400)", async () => {
+    const onSubmit = vi.fn().mockRejectedValue({ response: { status: 400 } });
+    const { onRestart } = setup({ onSubmit, content: { ...content, ...ending(3), scene: undefined }, session: { started: true } });
+    await waitFor(() => expect(onRestart).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("h5p.player.submitError")).toBeNull();
+  });
+
   it("completes an unscored story at any ending without showing points", async () => {
     const onSubmit = vi.fn().mockResolvedValue(attempt(0, 0));
     const end = ending(0);

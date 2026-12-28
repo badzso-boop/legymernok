@@ -82,7 +82,7 @@
         "type": {
           "library": "H5P.AdvancedText 1.1",
           "params": {
-            "text": "<p>Bit megpörgeti a szenzorait. A kijelzőn a zöld lámpa helyett <strong>sárga</strong> ég.</p><p>„Szén-dioxid. Több van belőle, mint szokott” – mondja. – „Még nem veszélyes, de emelkedik.”</p><p>Beleszagolsz a levegőbe. Csak banánt érzel. Persze: <strong>a szén-dioxidnak nincs szaga.</strong> Valami történik a hajón, és az orrod csak a felét veszi észre.</p>"
+            "text": "<p>Bit megpörgeti a szenzorait. A kijelzőn a zöld lámpa helyett <strong>sárga</strong> ég.</p><p>„Szén-dioxid. Több van belőle, mint szokott” – mondja. – „Még nem veszélyes, de emelkedik.”</p><p>Közben odaér Luca, a fülkeszomszédod, és ő is szimatol. Csak a banánt érzitek. Persze: <strong>a szén-dioxidnak nincs szaga.</strong> Valami történik a hajón, és az orrotok csak a felét veszi észre.</p>"
           },
           "metadata": {
             "title": "A sárga lámpa",
