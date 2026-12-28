@@ -47,8 +47,8 @@ Bit megpörgeti a szenzorait. A kijelzőn a zöld lámpa helyett **sárga** ég.
 
 „Szén-dioxid. Több van belőle, mint szokott” – mondja. – „Még nem veszélyes, de emelkedik.”
 
-Beleszagolsz a levegőbe. Csak banánt érzel. Persze: **a szén-dioxidnak nincs szaga.** Valami történik a
-hajón, és az orrod csak a felét veszi észre.
+Közben odaér Luca, a fülkeszomszédod, és ő is szimatol. Csak a banánt érzitek. Persze: **a szén-dioxidnak nincs szaga.** Valami történik a
+hajón, és az orrotok csak a felét veszi észre.
 
 → J5
 
