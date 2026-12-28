@@ -7,7 +7,8 @@
 | | |
 |---|---|
 | **Korosztály** | 10–14 év (feltevés, pilotban ellenőrizendő) |
-| **Terjedelem** | 20 jelenet, 3 befejezés; a legrövidebb út 11–13 jelenet (kb. 500 szó), minden kitérővel 22 |
+| **Terjedelem** | 20 szöveges jelenet és kérdés + 2 képes jelenet (20, 21), 3 befejezés; a legrövidebb út kb. 13–15 jelenet (kb. 500 szó) |
+| **Forrás** | `h5p-stories/a-szag-nyomaban/`; csomagolás: `python h5p-stories/build.py a-szag-nyomaban` |
 | **Előismeret** | nem kell; a „gén” és a „receptor” a történetben kap magyarázatot |
 | **Pontozás** | `static-end-score`: a befejezés adja a pontot (max. 3) |
 
@@ -80,7 +81,7 @@ nem láthatod. A neve izoamil-acetát, ez adja a banán jellegzetes illatát.
 
 A molekula leér egy nedves, nyálkás felületre. Ott szaglósejtek milliói várják.
 
-→ J6
+→ 20 (kép: „Az orrod belseje”) → J6
 
 ### J6 · kérdés · Honnan tudja az orrod, hogy megérkezett?
 - A) A molekula rákapcsolódik egy receptorra, és az jelet indít → J8
@@ -135,9 +136,11 @@ Bit három mintát tárol. Az egyszerűség kedvéért csak öt receptort figyel
 
 „Most pedig megmérem a folyosó levegőjét…”
 
-→ J12
+→ 21 (kép: „Bit szagtára”) → J12
 
 ### J12 · kérdés · A folyosón mind az öt receptor jelez: 1, 2, 3, 4, 5. Melyik két szag keveredik?
+A kérdés alatt a három minta is látszik, mert innen nem lehet visszalapozni a táblázathoz.
+
 - A) Banán és élesztő → J14
 - B) Banán és ragasztó → J13
 - C) Élesztő és ragasztó → J13
@@ -259,10 +262,11 @@ biológiatanár vagy szakember nézze át a szöveget.**
 
 ---
 
-## Képigény (az első változat képek nélkül is játszható)
+## Képek (saját SVG-rajzok, a csomagban PNG-ként)
 
 | Jelenet | Kép | Alternatív szöveg |
 |---|---|---|
-| J0 | sötét hálófülke, sárgás illatcsík úszik be az ajtón | Hálófülke egy űrhajón, az ajtón sárga illatcsík kígyózik be |
-| J5 | az orrüreg nagyítva, a molekula a szaglósejtek felett | Rajz az orr belsejéről: egy molekula lebeg a szaglósejtek felett |
-| J11 | öt számozott lámpa, három minta (a számok jelölnek, nem a színek) | Banán: 1, 3, 4. Élesztő: 2, 5. Ragasztó: 1, 4, 5. |
+| kezdőképernyő | sötét hálófülke, sárgás illatcsík úszik be az ajtón | Hálófülke egy űrhajón, az ajtón sárga illatcsík kígyózik be |
+| 20 (J5 után) | az orrüreg nagyítva, a molekula a szaglósejtek felett | Rajz az orr belsejéről: egy molekula lebeg a szaglósejtek felett |
+| 21 (J11 után) | öt számozott lámpa, három minta (a számok jelölnek, nem a színek) | Banán: 1, 3, 4. Élesztő: 2, 5. Ragasztó: 1, 4, 5. |
+| 3 pontos befejezés | Bit, a lefedett tartály és a zöld műszer | lásd `content.json` |
