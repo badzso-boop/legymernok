@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.legymernok.backend.exception.InvalidRequestException;
+import com.legymernok.backend.service.h5p.H5PPackageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -89,10 +90,17 @@ public class BranchingScenarioScorer implements H5PScorer {
         if (isScoring(content, STATIC_SCORE) && staticMaxScore(content) == 0) {
             throw new InvalidRequestException("A pontozott történetben legalább egy elérhető befejezéshez pont kell.");
         }
-        // A maximum csak akkor érhető el, ha végig a legtöbb pontot érő döntésekkel is be lehet fejezni.
-        if (isScoring(content, DYNAMIC_SCORE) && !graph(nodes, true).canFinish().contains(0)) {
-            throw new InvalidRequestException("A legtöbb pontot érő döntésekkel nem lehet befejezni a történetet.");
+        if (isScoring(content, DYNAMIC_SCORE) && !hasWinningPath(nodes)) {
+            throw new InvalidRequestException("A legtöbb pontot érő döntésekkel nem lehet pontot szerezve befejezni a történetet.");
         }
+    }
+
+    /** Van-e olyan út, amely végig a legtöbb pontot érő döntésekkel, pontot szerezve befejezéshez vezet. */
+    private static boolean hasWinningPath(JsonNode nodes) {
+        BranchingGraph best = graph(nodes, true);
+        Set<Integer> canFinish = best.canFinish();
+        return best.reachable().stream()
+                .anyMatch(node -> canFinish.contains(node) && bestPathScore(nodes.get(node)) > 0);
     }
 
     private void validateNode(JsonNode node, int index, int nodeCount) {
@@ -108,6 +116,7 @@ public class BranchingScenarioScorer implements H5PScorer {
                 if (!params.path("file").path("path").isTextual()) {
                     throw new InvalidRequestException(name + " képe hiányzik.");
                 }
+                H5PPackageService.validateMediaPath(params.path("file").path("path").asText());
             }
             case QUESTION -> {
                 JsonNode alternatives = alternatives(node);
@@ -402,7 +411,9 @@ public class BranchingScenarioScorer implements H5PScorer {
         }
         int score = currentScore(content, state);
         int max = currentMaxScore(content, state);
-        return new ScoreResult(score, max, score == max, null, null);
+        // Összeadott pontozásnál a pont nélküli út (pl. azonnali kilépés, 0/0) nem teljesítés.
+        boolean passed = score == max && (max > 0 || !isScoring(content, DYNAMIC_SCORE));
+        return new ScoreResult(score, max, passed, null, null);
     }
 
     private static int currentScore(JsonNode content, ObjectNode state) {

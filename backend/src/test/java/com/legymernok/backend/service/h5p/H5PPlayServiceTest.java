@@ -460,6 +460,8 @@ class H5PPlayServiceTest {
         assertThat(result.getFeedback()).isNull();
         assertThat(scsSession).isNull();
         verify(cadetMissionRepository).upsertCompleted(cadet.getId(), mission.getId());
+        assertThrows(InvalidRequestException.class,
+                () -> service.step(mission.getId(), om.readTree("{\"action\":\"lastDecision\"}")));
     }
 
     @Test

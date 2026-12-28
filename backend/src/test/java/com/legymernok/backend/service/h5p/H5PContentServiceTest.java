@@ -91,7 +91,8 @@ class H5PContentServiceTest {
                 new H5PPackageService(objectMapper), storageService, registry, objectMapper,
                 new TransactionTemplate(txManager), sessionRepository,
                 new com.legymernok.backend.service.h5p.scoring.H5PScorerRegistry(java.util.List.of(
-                        new com.legymernok.backend.service.h5p.scoring.SingleChoiceSetScorer(objectMapper))),
+                        new com.legymernok.backend.service.h5p.scoring.SingleChoiceSetScorer(objectMapper),
+                        new com.legymernok.backend.service.h5p.scoring.BranchingScenarioScorer(objectMapper))),
                 libraryService);
 
         owner = cadet("owner");
@@ -415,6 +416,30 @@ class H5PContentServiceTest {
 
         assertThrows(InvalidRequestException.class, () -> service.saveContent(mission.getId(), request));
         verify(contentRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void saveContent_branchingScenario_isValidatedAndListsChildLibraries() throws Exception {
+        loginAs(owner, "h5p:edit");
+        SaveH5PContentRequest request = SaveH5PContentRequest.builder()
+                .mainLibrary("H5P.BranchingScenario").title("Történet")
+                .content(objectMapper.readTree(getClass().getResourceAsStream("/h5p/a-szag-nyomaban.content.json")))
+                .build();
+        when(contentRepository.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
+
+        service.saveContent(mission.getId(), request);
+
+        org.mockito.ArgumentCaptor<H5PContent> saved = org.mockito.ArgumentCaptor.forClass(H5PContent.class);
+        verify(contentRepository).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getMajorVersion()).isEqualTo(1);
+        assertThat(saved.getValue().getMinorVersion()).isEqualTo(11);
+        assertThat(objectMapper.readTree(saved.getValue().getH5pJson()).path("preloadedDependencies").findValuesAsText("machineName"))
+                .containsExactlyInAnyOrder("H5P.BranchingScenario", "H5P.AdvancedText", "H5P.BranchingQuestion");
+
+        SaveH5PContentRequest broken = SaveH5PContentRequest.builder()
+                .mainLibrary("H5P.BranchingScenario").title("Történet")
+                .content(objectMapper.readTree("{\"branchingScenario\":{\"content\":[]}}")).build();
+        assertThrows(InvalidRequestException.class, () -> service.saveContent(mission.getId(), broken));
     }
 
     @Test

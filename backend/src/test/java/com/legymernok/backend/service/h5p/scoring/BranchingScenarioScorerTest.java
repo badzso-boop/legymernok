@@ -195,15 +195,14 @@ class BranchingScenarioScorerTest {
     @Test
     void pathLength_isLimited() {
         proceed(0);
-        while (state.path("path").size() + 3 <= BranchingScenarioScorer.MAX_PATH) {
+        for (int i = 0; i < 166; i++) {
             choose(1, 0);
             proceed(2);
             choose(3, 0);
         }
-        while (state.path("path").size() < BranchingScenarioScorer.MAX_PATH) {
-            if (state.path("current").asInt() == 1) choose(1, 0); else proceed(2);
-        }
-        assertThatThrownBy(() -> choose(state.path("current").asInt(), 0)).hasMessageContaining("Túl hosszú");
+        choose(1, 0);
+        assertThat(state.path("path")).hasSize(BranchingScenarioScorer.MAX_PATH);
+        assertThatThrownBy(() -> proceed(2)).hasMessageContaining("Túl hosszú");
         assertThat(act("restart").path("stepCount").asInt()).isZero();
     }
 
@@ -264,6 +263,28 @@ class BranchingScenarioScorerTest {
     }
 
     @Test
+    void dynamicScore_backDropsThePointsOfTheLeftBranch() {
+        scoring("dynamic-score");
+        proceed(0);
+        choose(1, 0);
+        back(2);
+        choose(1, 1);
+        assertThat(scorer.scoreSession(content, state).score()).isZero();
+    }
+
+    @Test
+    void dynamicScore_leavingBeforeAnyPointIsNotCompletion() {
+        scoring("dynamic-score");
+        ((ObjectNode) alternative(1, 0).path("feedback")).remove("endScreenScore");
+        scorer.validateContent(content);
+        proceed(0);
+        choose(1, 1);
+        H5PScorer.ScoreResult result = scorer.scoreSession(content, state);
+        assertThat(result.maxScore()).isZero();
+        assertThat(result.passed()).isFalse();
+    }
+
+    @Test
     void noScore_anyEndingPasses() {
         scoring("no-score");
         proceed(0);
@@ -305,6 +326,8 @@ class BranchingScenarioScorerTest {
         assertInvalid("típusa nem támogatott", s -> ((ObjectNode) node(0).path("type")).put("library", "H5P.AdvancedText 2.0"));
         assertInvalid("szövege hiányzik", s -> ((ObjectNode) node(0).path("type").path("params")).put("text", " "));
         assertInvalid("képe hiányzik", s -> ((ObjectNode) node(2).path("type").path("params")).remove("file"));
+        assertInvalid("fájltípus", s -> ((ObjectNode) node(2).path("type").path("params").path("file")).put("path", "a.svg"));
+        assertInvalid("fájlnév", s -> ((ObjectNode) node(2).path("type").path("params").path("file")).put("path", ""));
         assertInvalid("nem létező jelenetre", s -> node(0).put("nextContentId", 4));
         assertInvalid("nem létező jelenetre", s -> node(0).put("nextContentId", "1"));
         assertInvalid("legalább két választás", s -> ((ArrayNode) node(1).path("type").path("params")
@@ -326,6 +349,11 @@ class BranchingScenarioScorerTest {
         scorer.validateContent(content);
         // A 3-asból a pontot érő döntés mindig visszavisz, a befejezéshez vezető pedig 0 pontos.
         assertInvalid("legtöbb pontot érő", s -> ((ObjectNode) alternative(3, 0).path("feedback")).put("endScreenScore", 2));
+        // Sehol nincs pont.
+        assertInvalid("legtöbb pontot érő", s -> {
+            ((ObjectNode) alternative(1, 0).path("feedback")).remove("endScreenScore");
+            node(2).remove("feedback");
+        });
     }
 
     // ── „A szag nyomában” (plans/stories/a-szag-nyomaban.md) ──
