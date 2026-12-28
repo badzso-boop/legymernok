@@ -71,7 +71,8 @@ class H5PPlayServiceTest {
         H5PScorerRegistry registry = new H5PScorerRegistry(List.of(new MultiChoiceScorer(om), new TrueFalseScorer(om),
                 new com.legymernok.backend.service.h5p.scoring.SingleChoiceSetScorer(om),
                 new com.legymernok.backend.service.h5p.scoring.BlanksScorer(om),
-                new com.legymernok.backend.service.h5p.scoring.DragTextScorer(om)));
+                new com.legymernok.backend.service.h5p.scoring.DragTextScorer(om),
+                new com.legymernok.backend.service.h5p.scoring.BranchingScenarioScorer(om)));
         service = new H5PPlayService(contentRepository, attemptRepository, sessionRepository, missionRepository, cadetRepository,
                 cadetMissionRepository, registry, storage, streakService, om, libraryService);
 
@@ -428,5 +429,48 @@ class H5PPlayServiceTest {
     void fingerprint_ignoresKeyOrderAndWhitespace() {
         assertThat(service.fingerprint("{\"a\":1,\"b\":[{\"y\":2,\"x\":3}]}"))
                 .isEqualTo(service.fingerprint("{ \"b\": [ {\"x\":3, \"y\":2} ], \"a\": 1 }"));
+    }
+
+    private static final String STORY_CONTENT = """
+            {"branchingScenario":{"endScreens":[{"endScreenTitle":"titok-vége","endScreenScore":1,"contentId":-1}],"content":[
+              {"type":{"library":"H5P.AdvancedText 1.1","params":{"text":"nulla"}},"nextContentId":1},
+              {"type":{"library":"H5P.AdvancedText 1.1","params":{"text":"titok-egy"}},"nextContentId":-1}],
+             "scoringOptionGroup":{"scoringOption":"static-end-score"}}}""";
+
+    private void useBranchingScenario() {
+        useSingleChoiceSet();
+        content.setMainLibrary("H5P.BranchingScenario");
+        content.setContentJson(STORY_CONTENT);
+    }
+
+    @Test
+    void branchingScenario_resumesMidStoryAndCompletesMissionAtTheEnd() throws Exception {
+        useBranchingScenario();
+        assertThat(om.writeValueAsString(service.getPlay(mission.getId()))).doesNotContain("titok");
+        assertThrows(InvalidRequestException.class, () -> service.submit(mission.getId(), om.createObjectNode()));
+
+        service.step(mission.getId(), om.readTree("{\"action\":\"proceed\",\"node\":0}"));
+        H5PPlayResponse resumed = service.getPlay(mission.getId());
+        assertThat(resumed.getContent().path("scene").path("text").asText()).isEqualTo("titok-egy");
+        assertThat(resumed.getSession().path("started").asBoolean()).isTrue();
+
+        service.step(mission.getId(), om.readTree("{\"action\":\"proceed\",\"node\":1}"));
+        H5PAttemptResponse result = service.submit(mission.getId(), om.createObjectNode());
+        assertThat(result.getPassed()).isTrue();
+        assertThat(result.getFeedback()).isNull();
+        assertThat(scsSession).isNull();
+        verify(cadetMissionRepository).upsertCompleted(cadet.getId(), mission.getId());
+    }
+
+    @Test
+    void branchingScenario_previewShowsFirstSceneWithoutSession() throws Exception {
+        useBranchingScenario();
+        cadet.setRoles(new HashSet<>());
+
+        H5PPlayResponse play = service.getPlay(mission.getId());
+
+        assertThat(play.getSession().path("preview").asBoolean()).isTrue();
+        assertThat(play.getContent().path("scene").path("text").asText()).isEqualTo("nulla");
+        assertThat(scsSession).isNull();
     }
 }
