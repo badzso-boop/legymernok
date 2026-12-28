@@ -256,3 +256,43 @@ export interface H5PFallbackMeta extends H5PJson {
   /** Pont nélküli (bemutató) típus: a „Megnéztem” teljesít. */
   nonScored?: boolean;
 }
+
+/** Puszta H5P-képfájl (nem `H5P.Image` library), pl. a történet kezdő- és befejező képernyőjén. */
+export interface H5PImageFile {
+  path: string;
+  mime?: string;
+  width?: number;
+  height?: number;
+}
+
+export interface BranchingScreen {
+  title?: string;
+  subtitle?: string;
+  image?: H5PImageFile;
+}
+
+export interface BranchingScene {
+  node: number;
+  type: "text" | "image" | "question";
+  canGoBack: boolean;
+  title?: string;
+  text?: string;
+  image?: H5PImageFile;
+  imageAlt?: string;
+  question?: string;
+  alternatives?: string[];
+}
+
+/** Hol tart a történet: vagy jelenet, vagy befejezés. A `feedback` a választásra adott köztes visszajelzés. */
+export interface BranchingView {
+  stepCount: number;
+  scene?: BranchingScene;
+  ending?: BranchingScreen & { score: number; maxScore: number; canReturnToDecision: boolean };
+  feedback?: BranchingScreen;
+}
+
+/** H5P.BranchingScenario lejátszáskor: a szerver csak a kezdőképernyőt és az aktuális jelenetet adja ki. */
+export interface BranchingContent extends H5PJson, BranchingView {
+  title?: string;
+  startScreen?: BranchingScreen & { imageAlt?: string };
+}
