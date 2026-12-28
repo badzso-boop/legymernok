@@ -221,8 +221,7 @@ De vajon mennyi szén-dioxid volt a laborban, és hogyan lehet biztonságosan me
 ajtóhoz, és derítsd ki!
 
 ### Megoldva, de szerencséd volt (1 pont)
-Megtaláltad a forrást: a laborban az élesztős tartály fedele félrecsúszott. De ha Bit nincs ott, nagy baj is
-lehetett volna.
+Jó helyen jártál: a banánszag és a szén-dioxid is a laborból jön. De ha Bit nincs ott, nagy baj is lehetett volna.
 
 **Ha már nem érzel egy szagot, az nem jelenti azt, hogy elmúlt.** Menj vissza az ajtóhoz, és nézd meg, mit tehettél
 volna másképp!

@@ -62,9 +62,19 @@ A tartalom a `content.branchingScenario` kulcs alatt van. A csomópont azonosít
 - Az út hossza legfeljebb 500 lépés (a hurkok miatt kell korlát), utána csak `restart` és `lastDecision` megy.
 - `lastDecision` és `restart` a hivatalos lejátszó viselkedésének bővítése, a `content.json`-t nem érinti.
 
-**Megtisztítás:** a `/play` válasza csak a kezdőképernyőt, a jelenlegi jelenetet és a feliratokat tartalmazza.
+**Beküldés után** a `H5PPlayService.submit` törli a munkamenetet, ezért `lastDecision` már nem hívható: onnantól
+csak a teljes újrakezdés marad (`onRestart` → új `/play`).
+
+**Megtisztítás:** a `/play` válasza csak a kezdőképernyőt, a jelenlegi jelenetet és a feliratokat tartalmazza. Ha a
+munkamenet már befejezésnél tart (`ended`), a jelenet helyett a befejezést küldi, ponttal és maximummal együtt.
+A kimenet engedélylistával, **új objektumként** épül; a villámkvíz `deepCopy` + felülírás mintája itt a teljes
+`content[]`-et és az `endScreens`-t kiadná. A jelenet a `sanitizeForPlayer(content, state)` eredményében van, mert
+előnézetnél a szolgáltatás nem hívja a `sessionView`-t. A `scoreSession` `feedback` mezője `null`.
 Kérdésnél csak az alternatívák `text` mezője megy ki, a `nextContentId`, a `feedback` és a pontszám nem. Ha a
 `randomizeBranchingQuestions` be van kapcsolva, a kevert sorrend a munkamenetben tárolódik.
+
+**Médiafájlok:** a `/media` nem nézi a munkamenetet, tehát aki ismeri egy későbbi jelenet képének nevét, lekérheti.
+Az első tartalomnál ezért a fájlnevek ne legyenek kitalálhatók (véletlen név, nem `j17.png`).
 
 **Előnézet** (`mission:start` nélkül): a kezdőképernyő és a 0. jelenet látszik, továbblépni nem lehet.
 
@@ -74,10 +84,12 @@ A hivatalos [`scoring.js`](https://github.com/h5p/h5p-branching-scenario/blob/ma
 
 | Mód | Pont | Maximum | `passed` |
 |---|---|---|---|
-| `static-end-score` | az elért befejezés pontja | a legmagasabb pontú befejezés | pont = maximum |
+| `static-end-score` | az elért befejezés pontja | a legmagasabb pontú **elérhető** befejezés | pont = maximum |
 | `dynamic-score` | a **bejárt úton** választott alternatívák és jelenetek pontja | a **bejárt út** kérdéseinek elérhető maximuma | pont = maximum |
 | `no-score` | 0 | 0 | bármely befejezés elérése |
 
+- **Eltérés a hivatalostól:** az elérhetetlen befejezést a hivatalos lejátszó is beszámítja a maximumba. Nálunk
+  attól teljesíthetetlen lenne a misszió, ezért kihagyjuk.
 - A pont mindig az aktuális útból számolódik; visszalépésnél a levágott ág pontja elvész. Hurokban egy jelenet
   egyszer számít, az utolsó választással.
 - `scoreSession` csak `ended = true` mellett fut le, különben 400.
@@ -93,7 +105,8 @@ Elutasítjuk, ha:
   a hivatalos lejátszóval egyezően);
 - egy kérdésnek kettőnél kevesebb alternatívája van, vagy üres egy alternatíva szövege;
 - egy elérhető jelenetből **nem vezet út befejezéshez** (végtelen hurok, a misszió teljesíthetetlen lenne);
-- `static-end-score` mellett minden befejezés 0 pontos.
+- egy befejezéshez nincs se saját `feedback`, se alapértelmezett `endScreens[0]`;
+- `static-end-score` mellett minden elérhető befejezés 0 pontos.
 
 Elérhetetlen jelenet nem hiba, legfeljebb a későbbi szerkesztő figyelmeztet rá.
 
@@ -118,8 +131,11 @@ Elérhetetlen jelenet nem hiba, legfeljebb a későbbi szerkesztő figyelmeztet 
 - **Jelenet:** `TaskCard` + `H5PRichText`, képnél `H5PMediaImage`. **Döntés:** `ChoiceTile` lista; a koppintás azonnal
   továbbvisz. A csempéken nincs zöld/piros jelölés, mert a döntésnek következménye van, nem osztályzata.
 - **Gombok** a közös `MissionPlayerActions` sávban: „Tovább”, illetve „Vissza”, ha a tartalom engedi.
-- **Befejezés:** cím, szöveg, elért pont. Maximális pontnál a beküldés automatikus. Alatta a kadét választ:
-  „Vissza az utolsó döntéshez” vagy „Befejezés” (beküldi a mostani eredményt).
+- **Befejezés:** cím, szöveg, elért pont. Maximális pontnál (és pontozás nélküli történetnél) a beküldés automatikus,
+  utána „Tovább” és „Újrakezdés” látszik. Alacsonyabb pontnál **beküldés előtt** a kadét választ: „Vissza az utolsó
+  döntéshez” vagy „Befejezés” (beküldi a mostani eredményt, utána már csak újrakezdeni lehet).
+- **Képek:** a `startScreenImage`, az `endScreenImage` és a `feedback.image` puszta `{path, …}` objektum, a
+  `H5PMediaImage` viszont `{library, params.file}` alakot vár, és mást szó nélkül kihagy. A lejátszó ezeket becsomagolja.
 - **Félbehagyás:** a munkamenet megmarad, a `/play` ugyanahhoz a jelenethez tér vissza.
 - **Haladás:** csak a megtett lépések száma látszik; „x/N” nem lehet, mert az út hossza a döntésektől függ.
 - **Akadálymentesség:** jelenetváltáskor a fókusz az új jelenet címére kerül, `aria-live` bejelentéssel;
@@ -134,7 +150,8 @@ Az `AdvancedText` jelenet címe a H5P `metadata.title` mezőjéből jön, ha a `
 
 - **`BranchingGraph`:** hurok kijárattal és anélkül, összefutó ágak, elérhetetlen jelenet, hibás index.
 - **`BranchingScenarioScorer`:** minden lépés; rossz `node` → 400; befejezés előtti beküldés → 400;
-  `lastDecision` után új pont; mindhárom pontozási mód, a dinamikus maximum a bejárt útra.
+  `lastDecision` után új pont, beküldés után 400; elérhetetlen befejezés nem számít a maximumba;
+  `/play` befejezett állapotban; mindhárom pontozási mód, a dinamikus maximum a bejárt útra.
 - **Szivárgás-teszt:** a `/play` és a `/steps` válaszában nincs `nextContentId`, `endScreenScore`, és nincs benne
   más jelenet szövege.
 - **Vitest:** döntés, köztes visszajelzés, befejezés, visszalépés, folytatás félbehagyás után, 400-as válasz kezelése.
