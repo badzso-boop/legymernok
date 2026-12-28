@@ -237,4 +237,44 @@ describe("H5P-missziók", () => {
       cy.screenshot("dragtext-mobile");
     });
   });
+
+  it("elágazó történet: kezdés → döntés → befejezés → vissza a döntéshez, mobilon is", () => {
+    cy.viewport(360, 740);
+    const question = {
+      stepCount: 1,
+      scene: { node: 1, type: "question", canGoBack: false, question: "<p>Mit teszel először?</p>", alternatives: ["Megkérem Bitet, hogy mérje meg a levegőt", "Visszafekszem"] },
+    };
+    const ending = (score: number) => ({
+      stepCount: 2,
+      ending: { title: score === 3 ? "Rejtély megoldva!" : "Szerencséd volt", subtitle: "<p>Zárszó.</p>", score, maxScore: 3, canReturnToDecision: true },
+    });
+    cy.intercept("GET", `**/api/h5p/missions/${missionId}/play`, {
+      body: play("H5P.BranchingScenario", {
+        title: "A szag nyomában",
+        startScreen: { title: "A szag nyomában", subtitle: "<p>Banánszag egy űrhajón.</p>" },
+        stepCount: 0,
+        scene: { node: 0, type: "text", canGoBack: false, title: "Banánszag hajnalban", text: "<p>Arra ébredsz, hogy <strong>banánszag</strong> van.</p>" },
+      }, { scored: true }, { started: false }),
+    });
+    cy.intercept("POST", `**/api/h5p/missions/${missionId}/steps`, (req) => {
+      const { action, alternative } = req.body.step ?? req.body;
+      req.reply(action === "choose" ? ending(alternative === 0 ? 3 : 1) : question);
+    }).as("step");
+    cy.intercept("POST", `**/api/h5p/missions/${missionId}/attempts`, { body: attempt(3, 3) }).as("submit");
+
+    visitPlay();
+    cy.get("[data-cy=h5p-story-start-btn]").click();
+    cy.contains("Banánszag hajnalban");
+    assertNoHorizontalScroll();
+    cy.get("[data-cy=h5p-story-next-btn]").click();
+    cy.contains("Visszafekszem").click();
+    cy.contains("Szerencséd volt");
+    cy.get("[data-cy=h5p-story-decision-btn]").click();
+    cy.contains("Megkérem Bitet");
+    assertNoHorizontalScroll();
+    cy.screenshot("branching-mobile");
+    cy.contains("Megkérem Bitet").click();
+    cy.wait("@submit");
+    cy.get("[data-testid=h5p-result]").should("contain", "3 / 3");
+  });
 });

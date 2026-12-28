@@ -37,8 +37,8 @@ const ResultBanner: React.FC<{ result: H5PAttemptResponse; message?: string }> =
         }}
       >
         <Typography sx={{ fontFamily: retroQuiz.font, color, fontWeight: "bold" }}>
-          {result.passed ? passedLabel : failedLabel}{" "}
-          [{t("h5p.player.score", { score: result.score, max: result.maxScore })}]
+          {result.passed ? passedLabel : failedLabel}
+          {result.maxScore > 0 && ` [${t("h5p.player.score", { score: result.score, max: result.maxScore })}]`}
         </Typography>
         {message && (
           <Box sx={{ mt: 1, color: retroQuiz.muted, "& p": { m: 0 } }}>

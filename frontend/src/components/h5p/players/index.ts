@@ -1,5 +1,6 @@
 import type React from "react";
 import type { H5PPlayerProps } from "../../../types/h5p";
+import BranchingScenarioPlayer from "./BranchingScenarioPlayer";
 import SingleChoiceSetPlayer from "./SingleChoiceSetPlayer";
 import QuestionSetPlayer from "./QuestionSetPlayer";
 import { childPlayers } from "./childPlayers";
@@ -15,4 +16,5 @@ export const nativePlayers: Record<string, React.FC<H5PPlayerProps<any>>> = {
   ...childPlayers,
   "H5P.SingleChoiceSet": SingleChoiceSetPlayer,
   "H5P.QuestionSet": QuestionSetPlayer,
+  "H5P.BranchingScenario": BranchingScenarioPlayer,
 };
