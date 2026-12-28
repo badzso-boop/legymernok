@@ -32,6 +32,7 @@ const RetroButton: React.FC<RetroButtonProps> = ({
         className={`retro-btn ${color} ${size === "small" ? "small" : ""} ${active ? "active" : ""}`}
         onClick={onClick}
         disabled={disabled}
+        aria-label={t(labelKey)}
         data-cy={dataCy}
       />
       <div
