@@ -59,7 +59,7 @@ A tartalom a `content.branchingScenario` kulcs alatt van. A csomópont azonosít
   fülön futó játékot; a lejátszó ilyenkor újratölti az állást (`onRestart`, mint a villámkvíznél).
 - A válasz a következő jelenet megtisztított tartalma, vagy a befejezés (cím, szöveg, kép, pont, max. pont), és ha
   van, a választáshoz tartozó köztes visszajelzés.
-- Az út hossza legfeljebb 500 lépés (a hurkok miatt kell korlát), utána csak `restart` és `lastDecision` megy.
+- Az út hossza legfeljebb 500 lépés (a hurkok miatt kell korlát), utána csak `restart` megy (és `back`, ahol a jelenet engedi).
 - `lastDecision` és `restart` a hivatalos lejátszó viselkedésének bővítése, a `content.json`-t nem érinti.
 
 **Beküldés után** a `H5PPlayService.submit` törli a munkamenetet, ezért `lastDecision` már nem hívható: onnantól
@@ -85,7 +85,7 @@ A hivatalos [`scoring.js`](https://github.com/h5p/h5p-branching-scenario/blob/ma
 | Mód | Pont | Maximum | `passed` |
 |---|---|---|---|
 | `static-end-score` | az elért befejezés pontja | a legmagasabb pontú **elérhető** befejezés | pont = maximum |
-| `dynamic-score` | a **bejárt úton** választott alternatívák és jelenetek pontja | a **bejárt út** kérdéseinek elérhető maximuma | pont = maximum |
+| `dynamic-score` | a **bejárt úton** választott alternatívák és jelenetek pontja | a **bejárt út** kérdéseinek elérhető maximuma | pont = maximum, és a maximum nem 0 |
 | `no-score` | 0 | 0 | bármely befejezés elérése |
 
 - **Eltérés a hivatalostól:** az elérhetetlen befejezést a hivatalos lejátszó is beszámítja a maximumba. Nálunk
@@ -106,7 +106,10 @@ Elutasítjuk, ha:
 - egy kérdésnek kettőnél kevesebb alternatívája van, vagy üres egy alternatíva szövege;
 - egy elérhető jelenetből **nem vezet út befejezéshez** (végtelen hurok, a misszió teljesíthetetlen lenne);
 - egy befejezéshez nincs se saját `feedback`, se alapértelmezett `endScreens[0]`;
-- `static-end-score` mellett minden elérhető befejezés 0 pontos.
+- `static-end-score` mellett minden elérhető befejezés 0 pontos;
+- `dynamic-score` mellett nincs olyan út, amely végig a legtöbb pontot érő döntésekkel, pontot szerezve befejezéshez
+  vezet (a misszió teljesíthetetlen lenne);
+- egy kép-jelenet fájlneve hiányzik vagy nem engedélyezett típusú.
 
 Elérhetetlen jelenet nem hiba, legfeljebb a későbbi szerkesztő figyelmeztet rá.
 
