@@ -25,7 +25,8 @@ public class H5PNativeTypeRegistry {
             "H5P.SingleChoiceSet", new LibraryVersion(1, 11),
             "H5P.Blanks", new LibraryVersion(1, 14),
             "H5P.DragText", new LibraryVersion(1, 10),
-            "H5P.QuestionSet", new LibraryVersion(1, 21)
+            "H5P.QuestionSet", new LibraryVersion(1, 21),
+            "H5P.BranchingScenario", new LibraryVersion(1, 11)
     );
 
     public boolean isSupported(String machineName, int majorVersion) {
